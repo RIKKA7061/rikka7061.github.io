@@ -7,5 +7,5 @@
 window.ELEVEN_CONFIG = {
   appName: 'Eleven Talk',
   supabaseUrl: 'https://xxdrpdsymuiobrlhwmis.supabase.co',
-  supabaseKey: ''
+  supabaseKey: 'sb_publishable_AUHmjDGn0Y6Qehvzt1UoyQ_Pep8Dwzx'
 };
