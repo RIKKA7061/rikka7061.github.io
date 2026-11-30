@@ -191,9 +191,9 @@
   // ---------- 바로가기 ----------
   const SITES = {
     note: { url: 'BibleNote/', name: '자동화 노트', desc: '구절·용어를 쓰면 뜻이 자동으로 들어가는 노트 (말씀·공부 과목별)', icon: '📝' },
-    livealone: { url: 'livealone/', name: '자취생활 마스터', desc: '집안일·물 마시기·자취 일기를 게임처럼 관리하는 웹앱', icon: '🏠' },
+    livealone: { url: 'livealone/', name: '자취생활 마스터', desc: '집안일·물 마시기·자취 일기를 게임처럼 관리하는 웹앱', icon: '🏠', wip: true },
     classic: { url: 'classic/', name: '그래픽 홈페이지', desc: '터미널 이전의 버튼으로 누르는 홈페이지', icon: '🖼' },
-    portfolio: { url: 'portfolio/', name: '포트폴리오', desc: '만든 게임과 프로젝트', icon: '💼' },
+    portfolio: { url: 'portfolio/', name: '포트폴리오', desc: '만든 게임과 프로젝트', icon: '💼', wip: true },
     blog: { url: 'https://m.blog.naver.com/PostList.naver?blogId=rikka7061', name: '블로그', desc: '개발 이야기와 일상', icon: '✍️' },
     playstore: { url: 'https://play.google.com/store/apps/dev?id=8043178918719227338&hl=ko', name: '플레이스토어', desc: '출시한 게임 모음', icon: '🎮' }
   };
@@ -201,14 +201,18 @@
   function openSite(key) {
     const s = SITES[key];
     if (!s) { print(`'${esc(key)}' 사이트는 없어요. ${run('labs')} 로 목록을 볼 수 있어요.`, 'err'); return; }
+    if (s.wip) { wip(key, s.name); return; }
     const w = window.open(s.url, '_blank', 'noopener');
     print(`${s.icon} <span class="ok">${esc(s.name)}</span> 을(를) 새 탭으로 열었어요. ${w ? '' : '<span class="warn">(팝업이 막혔다면 →)</span>'} ${link(s.url, '직접 열기')}`);
   }
 
+  // 공사중 안내 (about · portfolio · character · music · 자취생활 마스터)
+  function wip(key, name) { print(`<span class="wip">🚧 공사중</span> <span class="hl">${esc(name)}</span> 은(는) 지금 준비 중이에요. 조금만 기다려 주세요!`); }
+
   // ---------- 명령어 ----------
   const HELP = [
-    ['about', 'Eleven 소개'],
-    ['portfolio', '포트폴리오 열기'],
+    ['about', 'Eleven 소개 (공사중)'],
+    ['portfolio', '포트폴리오 (공사중)'],
     ['labs', '따로 만든 사이트 모음'],
     ['open <이름>', '사이트 바로 열기 (예: open note)'],
     ['memo [제목]', '📝 메모장 열기 (저장돼요)'],
@@ -216,8 +220,8 @@
     ['ls', '메모 목록'],
     ['cat <번호>', '메모 내용 보기'],
     ['rm <번호>', '메모를 휴지통으로'],
-    ['character', '캐릭터'],
-    ['music', '음악'],
+    ['character', '캐릭터 (공사중)'],
+    ['music', '음악 (공사중)'],
     ['contact', '연락처'],
     ['history', '입력했던 명령어'],
     ['clear', '화면 지우기']
@@ -229,29 +233,11 @@
       print('<span class="hl">사용할 수 있는 명령어</span> <span class="dim">(눌러도 실행돼요 · 앞 글자만 치고 엔터만 눌러도 돼요)</span>');
       print('<div class="grid">' + HELP.map(([c, d]) => `<span>${run(c.split(' ')[0], c)}</span><span>${esc(d)}</span>`).join('') + '</div>');
     },
-    about() {
-      const text = 'Eleven은 한 사람의 개발자로서 <strong>많은 사람들이 좋아하고 재밌어하는 게임</strong>을 제작하는 것을 목표로 합니다. 다채로운 게임의 콘텐츠를 통해 <strong>삶의 재미</strong>를 주는 것, 아름다운 세계 속에서 <strong>행복</strong>을 제공하는 것이 저의 목표입니다.';
-      const box = print(`<div class="box glow mission">${text}</div>`);
-      // 단어가 하나씩 천천히 올라오기
-      let i = 0;
-      const walk = node => [...node.childNodes].forEach(n => {
-        if (n.nodeType === 3) {
-          const frag = document.createDocumentFragment();
-          n.textContent.split(/(\s+)/).forEach(part => {
-            if (!part) return;
-            if (/^\s+$/.test(part)) return frag.appendChild(document.createTextNode(part));
-            const w = document.createElement('span'); w.className = 'w'; w.style.setProperty('--i', i++); w.textContent = part; frag.appendChild(w);
-          });
-          n.replaceWith(frag);
-        } else walk(n);
-      });
-      walk(box.querySelector('.mission'));
-      print('<div class="grid"><span class="hl">class</span><span>Game Developer · Prompt Engineer</span><span class="hl">part</span><span>Engineer · Game Design</span><span class="hl">tools</span><span>Unity · Claude · GitHub</span><span class="hl">next</span><span>Steam 출시 준비 중</span></div>');
-    },
-    portfolio() { openSite('portfolio'); },
+    about() { wip('about', 'Eleven 소개'); },
+    portfolio() { wip('portfolio', '포트폴리오'); },
     labs() {
       print('<span class="hl">🧪 labs</span> <span class="dim">— 따로 만든 사이트 (새 탭으로 열려요)</span>');
-      print('<div class="grid">' + ['note', 'livealone', 'classic'].map(k => `<span>${SITES[k].icon} ${run('open ' + k, k)}</span><span>${esc(SITES[k].name)} · <span class="dim">${esc(SITES[k].desc)}</span></span>`).join('') + '</div>');
+      print('<div class="grid">' + ['note', 'livealone', 'classic'].map(k => `<span>${SITES[k].icon} ${run('open ' + k, k)}</span><span>${esc(SITES[k].name)}${SITES[k].wip ? ' <span class="wip">🚧 공사중</span>' : ''} · <span class="dim">${esc(SITES[k].desc)}</span></span>`).join('') + '</div>');
     },
     open(arg) {
       if (!arg) { print(`어디를 열까요? 예: ${run('open note')} ${run('open livealone')} ${run('open blog')}`, 'warn'); return; }
@@ -259,8 +245,8 @@
     },
     blog() { openSite('blog'); },
     playstore() { openSite('playstore'); },
-    character() { print('<span class="wip">🚧 공사중</span> 게임 속 캐릭터를 준비하고 있어요. 조금만 기다려 주세요!'); },
-    music() { print('<span class="wip">🚧 공사중</span> 게임 음악을 준비하고 있어요. 조금만 기다려 주세요!'); },
+    character() { wip('character', '캐릭터'); },
+    music() { wip('music', '음악'); },
     contact() {
       print('<span class="hl">📮 contact</span>');
       print(`<div class="grid"><span>✉️ email</span><span><a href="mailto:hdgehsdj.sn@gmail.com">hdgehsdj.sn@gmail.com</a><button type="button" class="act" data-copy="hdgehsdj.sn@gmail.com">[복사]</button></span><span>✍️ blog</span><span>${link(SITES.blog.url, '네이버 블로그')}</span><span>🎮 playstore</span><span>${link(SITES.playstore.url, '출시한 게임')}</span></div>`);
