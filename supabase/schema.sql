@@ -182,6 +182,18 @@ grant execute on function public.my_rooms() to authenticated;
 grant execute on function public.is_room_member(uuid) to authenticated;
 grant execute on function public.handle_available(text) to authenticated, anon;
 
+-- ---------- 앱(로그인한 사람)이 테이블을 쓸 수 있게 ----------
+-- 최근 Supabase 프로젝트는 새 테이블을 앱에 자동으로 열어 주지 않아서 직접 허락한다.
+-- (실제로 어떤 줄을 볼 수 있는지는 위의 보안 규칙(RLS)이 정한다)
+grant usage on schema public to anon, authenticated;
+grant select, insert, update on public.profiles to authenticated;
+grant select, insert, delete on public.friends to authenticated;
+grant select on public.rooms to authenticated;
+grant select on public.room_members to authenticated;
+grant update (last_read_at) on public.room_members to authenticated;
+grant select, insert on public.messages to authenticated;
+grant usage, select on all sequences in schema public to authenticated;
+
 -- ---------- 실시간 (새 메시지 · 읽음 표시) ----------
 do $$
 begin
