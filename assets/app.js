@@ -100,8 +100,16 @@
     } catch (e) { renderFatal(errText(e)); }
   }
 
-  async function afterLogin(session) {
+  // 로그인 직후에는 '로그인됨' 신호와 버튼 처리가 함께 와서 두 번 불릴 수 있다 → 한 번만 처리
+  let loginTask = null;
+  function afterLogin(session) {
+    if (me) return Promise.resolve();
+    if (!loginTask) loginTask = doAfterLogin(session).finally(() => { loginTask = null; });
+    return loginTask;
+  }
+  async function doAfterLogin(session) {
     if (me) return;
+    if ($('.onboard')) return;
     const { data, error } = await sb.from('profiles').select('*').eq('id', session.user.id).maybeSingle();
     if (error) return renderFatal(errText(error) + ' (supabase/schema.sql 을 실행했는지 확인해 주세요)');
     if (!data) return renderOnboarding(session.user);
