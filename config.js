@@ -6,6 +6,6 @@
 // 절대 넣으면 안 되는 것: service_role 키, secret 키 (sb_secret_...)
 window.ELEVEN_CONFIG = {
   appName: 'Eleven Talk',
-  supabaseUrl: '',
+  supabaseUrl: 'https://xxdrpdsymuiobrlhwmis.supabase.co',
   supabaseKey: ''
 };
