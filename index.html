@@ -33,6 +33,7 @@
     }
     a { color: var(--purple); }
     a:hover { text-shadow: 0 0 8px var(--purple); }
+    .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
     /* ---------- 터미널 창 ---------- */
     .term {
@@ -53,9 +54,6 @@
     .bar button:hover { border-color: var(--purple); box-shadow: 0 0 12px rgba(124, 77, 204, .6); color: var(--purple); }
 
     .screen { flex: 1; min-height: 0; overflow-y: auto; padding: 16px 18px 24px; scrollbar-width: thin; scrollbar-color: #3a2f52 transparent; overflow-wrap: anywhere; }
-    .banner { font-size: clamp(2.6rem, 10vw, 5rem); font-weight: 700; line-height: 1.05; margin: 4px 0 2px; color: var(--ink); text-shadow: 0 0 24px rgba(176, 138, 245, .35); }
-    .banner .dot { color: var(--purple); }
-    .tagline { color: var(--muted); margin: 0 0 14px; }
 
     .line { margin: 2px 0; white-space: pre-wrap; animation: lin .25s steps(3) both; }
     @keyframes lin { from { opacity: 0; transform: translateX(-6px); } }
@@ -137,8 +135,7 @@
       <button type="button" class="hide-sm" data-run="help">? help</button>
     </div>
     <div class="screen" id="screen" aria-live="polite">
-      <h1 class="banner" data-fx-drop aria-label="Eleven.">Eleven<span class="dot">.</span></h1>
-      <p class="tagline">다채로운 게임 콘텐츠로 삶의 재미를, 아름다운 세계 속에서 행복을.</p>
+      <h1 class="sr-only">Eleven</h1>
       <div id="out"></div>
       <div class="prompt" id="prompt">
         <span class="ps">visitor@<b>eleven</b>:~$</span>
@@ -299,16 +296,15 @@
       if (!hist.length) return print('아직 입력한 명령어가 없어요.', 'dim');
       print(hist.map((h, i) => `<span class="dim">${String(i + 1).padStart(3, ' ')}</span>  ${run(h)}`).join('\n'));
     },
-    clear() { out.innerHTML = ''; document.querySelector('.banner').hidden = true; document.querySelector('.tagline').hidden = true; },
+    clear() { out.innerHTML = ''; },
     whoami() { print('visitor <span class="dim">(Eleven 홈페이지 방문자)</span>'); },
     date() { print(new Date().toLocaleString('ko-KR', { dateStyle: 'full', timeStyle: 'short' })); },
     echo(arg) { print(esc(arg || '')); },
     sudo() { print('권한이 없어요 🙂 여기서는 모두가 visitor 예요.', 'warn'); },
-    exit() { print('창은 닫을 수 없어요… 대신 clear 는 어때요?', 'dim'); },
-    banner() { document.querySelector('.banner').hidden = false; document.querySelector('.tagline').hidden = false; screen.scrollTop = 0; }
+    exit() { print('창은 닫을 수 없어요… 대신 clear 는 어때요?', 'dim'); }
   };
   // 예전 터미널 명령어도 그대로 쓰게
-  const ALIAS = { launch_link: 'playstore', portfolio_link: 'portfolio', blog_link: 'blog', memos: 'notes', note: 'notes', list: 'ls', del: 'rm', '?': 'help', home: 'banner' };
+  const ALIAS = { launch_link: 'playstore', portfolio_link: 'portfolio', blog_link: 'blog', memos: 'notes', note: 'notes', list: 'ls', del: 'rm', '?': 'help' };
   const NAMES = Object.keys(COMMANDS).concat(Object.keys(ALIAS)).filter(n => n !== '?');
 
   function btnOpen(id) { return `<button type="button" class="act" data-note="${esc(id)}">[notes에서 열기]</button>`; }
@@ -403,17 +399,8 @@
   function focusInput() { if (!window.ElevenNotes || !ElevenNotes.isOpen()) cmd.focus({ preventScroll: true }); scrollDown(); }
 
   // ---------- 처음 켤 때 ----------
-  async function boot() {
-    prompt.classList.add('busy');
-    const lines = [
-      ['<span class="ok">[ OK ]</span> eleven os 켜는 중…', 160],
-      ['<span class="ok">[ OK ]</span> 우산 펼치는 중 ☂', 160],
-      ['<span class="ok">[ OK ]</span> 게임 데이터 불러오는 중', 160],
-      ['<span class="ok">[ OK ]</span> 메모장 준비 완료 📒', 220]
-    ];
-    for (const [l, ms] of lines) { print(l, 'dim'); await wait(ms); }
+  function boot() {
     print(`환영해요! 명령어를 입력하거나 아래 버튼을 눌러 보세요. 처음이라면 → ${run('help')}`);
-    prompt.classList.remove('busy');
     // 다른 페이지의 메뉴(#about 등)로 들어오면 그 명령을 바로 실행
     const h = decodeURIComponent(location.hash.slice(1)).toLowerCase();
     if (h && (COMMANDS[h] || ALIAS[h])) execute(h, true);
