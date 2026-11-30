@@ -75,10 +75,6 @@
     .act { color: var(--pink); border-bottom-color: rgba(242, 167, 200, .5); margin-left: 6px; }
     .box { border: 2px solid var(--line); border-radius: 10px; padding: 10px 14px; margin: 6px 0; background: rgba(31, 24, 46, .6); white-space: normal; max-width: 720px; }
     .box.glow { border-color: #4b2a8a; box-shadow: 0 0 20px rgba(124, 77, 204, .25); }
-    .mission { font-size: 1.05rem; line-height: 1.95; word-break: keep-all; }
-    .mission strong { color: var(--purple); font-weight: 400; text-shadow: 0 0 10px rgba(176, 138, 245, .6); }
-    .mission .w { display: inline-block; opacity: 0; transform: translateY(.8em); filter: blur(4px); animation: wordup .7s cubic-bezier(.2,.7,.2,1) forwards; animation-delay: calc(var(--i) * 60ms); }
-    @keyframes wordup { to { opacity: 1; transform: none; filter: none; } }
     .wip { display: inline-block; padding: 2px 10px; border-radius: 6px; color: #1a1300; font-weight: 700;
       background: repeating-linear-gradient(-45deg, var(--yellow) 0 10px, #e6b800 10px 20px); background-size: 28px 28px; animation: stripes 1s linear infinite; }
     @keyframes stripes { to { background-position: 28px 0; } }
@@ -122,7 +118,7 @@
       .grid > :nth-child(even) { color: var(--muted); margin-bottom: 6px; padding-left: 12px; }
     }
     @media (prefers-reduced-motion: reduce) {
-      .line, .mission .w, .wip, .bar img { animation: none !important; opacity: 1 !important; transform: none !important; filter: none !important; }
+      .line, .wip, .bar img { animation: none !important; opacity: 1 !important; transform: none !important; filter: none !important; }
     }
   </style>
 </head>
@@ -151,8 +147,6 @@
   </div>
   <nav class="chips" aria-label="빠른 명령">
     <button type="button" data-run="help">help</button>
-    <button type="button" data-run="about">about</button>
-    <button type="button" data-run="portfolio">portfolio</button>
     <button type="button" data-run="labs">labs</button>
     <button type="button" class="hot" data-run="memo">memo</button>
     <button type="button" class="hot" data-run="notes">notes</button>
@@ -191,9 +185,7 @@
   // ---------- 바로가기 ----------
   const SITES = {
     note: { url: 'BibleNote/', name: '자동화 노트', desc: '구절·용어를 쓰면 뜻이 자동으로 들어가는 노트 (말씀·공부 과목별)', icon: '📝' },
-    livealone: { url: 'livealone/', name: '자취생활 마스터', desc: '집안일·물 마시기·자취 일기를 게임처럼 관리하는 웹앱', icon: '🏠' },
     classic: { url: 'classic/', name: '그래픽 홈페이지', desc: '터미널 이전의 버튼으로 누르는 홈페이지', icon: '🖼' },
-    portfolio: { url: 'portfolio/', name: '포트폴리오', desc: '만든 게임과 프로젝트', icon: '💼' },
     blog: { url: 'https://m.blog.naver.com/PostList.naver?blogId=rikka7061', name: '블로그', desc: '개발 이야기와 일상', icon: '✍️' },
     playstore: { url: 'https://play.google.com/store/apps/dev?id=8043178918719227338&hl=ko', name: '플레이스토어', desc: '출시한 게임 모음', icon: '🎮' }
   };
@@ -207,8 +199,6 @@
 
   // ---------- 명령어 ----------
   const HELP = [
-    ['about', 'Eleven 소개'],
-    ['portfolio', '포트폴리오 열기'],
     ['labs', '따로 만든 사이트 모음'],
     ['open <이름>', '사이트 바로 열기 (예: open note)'],
     ['memo [제목]', '📝 메모장 열기 (저장돼요)'],
@@ -229,32 +219,12 @@
       print('<span class="hl">사용할 수 있는 명령어</span> <span class="dim">(눌러도 실행돼요 · 앞 글자만 치고 엔터만 눌러도 돼요)</span>');
       print('<div class="grid">' + HELP.map(([c, d]) => `<span>${run(c.split(' ')[0], c)}</span><span>${esc(d)}</span>`).join('') + '</div>');
     },
-    about() {
-      const text = 'Eleven은 한 사람의 개발자로서 <strong>많은 사람들이 좋아하고 재밌어하는 게임</strong>을 제작하는 것을 목표로 합니다. 다채로운 게임의 콘텐츠를 통해 <strong>삶의 재미</strong>를 주는 것, 아름다운 세계 속에서 <strong>행복</strong>을 제공하는 것이 저의 목표입니다.';
-      const box = print(`<div class="box glow mission">${text}</div>`);
-      // 단어가 하나씩 천천히 올라오기
-      let i = 0;
-      const walk = node => [...node.childNodes].forEach(n => {
-        if (n.nodeType === 3) {
-          const frag = document.createDocumentFragment();
-          n.textContent.split(/(\s+)/).forEach(part => {
-            if (!part) return;
-            if (/^\s+$/.test(part)) return frag.appendChild(document.createTextNode(part));
-            const w = document.createElement('span'); w.className = 'w'; w.style.setProperty('--i', i++); w.textContent = part; frag.appendChild(w);
-          });
-          n.replaceWith(frag);
-        } else walk(n);
-      });
-      walk(box.querySelector('.mission'));
-      print('<div class="grid"><span class="hl">class</span><span>Game Developer · Prompt Engineer</span><span class="hl">part</span><span>Engineer · Game Design</span><span class="hl">tools</span><span>Unity · Claude · GitHub</span><span class="hl">next</span><span>Steam 출시 준비 중</span></div>');
-    },
-    portfolio() { openSite('portfolio'); },
     labs() {
       print('<span class="hl">🧪 labs</span> <span class="dim">— 따로 만든 사이트 (새 탭으로 열려요)</span>');
-      print('<div class="grid">' + ['note', 'livealone', 'classic'].map(k => `<span>${SITES[k].icon} ${run('open ' + k, k)}</span><span>${esc(SITES[k].name)} · <span class="dim">${esc(SITES[k].desc)}</span></span>`).join('') + '</div>');
+      print('<div class="grid">' + ['note', 'classic'].map(k => `<span>${SITES[k].icon} ${run('open ' + k, k)}</span><span>${esc(SITES[k].name)} · <span class="dim">${esc(SITES[k].desc)}</span></span>`).join('') + '</div>');
     },
     open(arg) {
-      if (!arg) { print(`어디를 열까요? 예: ${run('open note')} ${run('open livealone')} ${run('open blog')}`, 'warn'); return; }
+      if (!arg) { print(`어디를 열까요? 예: ${run('open note')} ${run('open blog')}`, 'warn'); return; }
       openSite(arg.toLowerCase());
     },
     blog() { openSite('blog'); },
@@ -322,7 +292,7 @@
     banner() { document.querySelector('.banner').hidden = false; document.querySelector('.tagline').hidden = false; screen.scrollTop = 0; }
   };
   // 예전 터미널 명령어도 그대로 쓰게
-  const ALIAS = { launch_link: 'playstore', portfolio_link: 'portfolio', blog_link: 'blog', memos: 'notes', note: 'notes', list: 'ls', del: 'rm', '?': 'help', home: 'banner' };
+  const ALIAS = { launch_link: 'playstore', blog_link: 'blog', memos: 'notes', note: 'notes', list: 'ls', del: 'rm', '?': 'help', home: 'banner' };
   const NAMES = Object.keys(COMMANDS).concat(Object.keys(ALIAS)).filter(n => n !== '?');
 
   function btnOpen(id) { return `<button type="button" class="act" data-note="${esc(id)}">[notes에서 열기]</button>`; }
@@ -346,7 +316,7 @@
     if (!text) { print(`무엇을 할지 모르겠다면 ${run('help')} 를 입력해 보세요.`, 'dim'); return; }
     let [name, ...rest] = text.split(/\s+/);
     name = name.toLowerCase();
-    // 끝까지 안 쳐도 추천이 있으면 그걸로 (모바일용: ab + 엔터 → about)
+    // 끝까지 안 쳐도 추천이 있으면 그걸로 (모바일용: he + 엔터 → help)
     if (!COMMANDS[name] && !ALIAS[name]) { const s = suggest(name); if (s) name = s; }
     name = ALIAS[name] || name;
     if (hist[hist.length - 1] !== text) hist.push(text);
@@ -428,7 +398,7 @@
     for (const [l, ms] of lines) { print(l, 'dim'); await wait(ms); }
     print(`환영해요! 명령어를 입력하거나 아래 버튼을 눌러 보세요. 처음이라면 → ${run('help')}`);
     prompt.classList.remove('busy');
-    // 다른 페이지의 메뉴(#about 등)로 들어오면 그 명령을 바로 실행
+    // 다른 페이지의 메뉴(#labs 등)로 들어오면 그 명령을 바로 실행
     const h = decodeURIComponent(location.hash.slice(1)).toLowerCase();
     if (h && (COMMANDS[h] || ALIAS[h])) execute(h, true);
     if (!touch) cmd.focus({ preventScroll: true });
