@@ -297,7 +297,7 @@
   async function loadGame() {
     const [st, pg, ss] = await Promise.all([sb.rpc('game_stage_list'), sb.rpc('my_game_progress'), sb.rpc('game_stage_stats')]);
     if (st.error) { toast(errText(st.error) + ' (supabase/game.sql 을 실행했는지 확인해 주세요)'); return; }
-    S.stages = st.data || [];
+    S.stages = st.data || []; S.gameLoaded = true;
     S.gprog = new Map((pg.data || []).map(r => [r.stage_id, r]));
     S.gstats = new Map((ss.data || []).map(r => [r.stage_id, r]));
   }
@@ -319,11 +319,13 @@
   }
   function myRank() { return S.gboard.findIndex(r => r.user_id === me.id); }
   function gameStatCard() {
+    if (!S.gameLoaded) return '';
     const t = gameTotals(), rank = myRank();
     return `<div class="stat-card"><div><b>★ ${t.stars}</b><span>별 / ${t.max}</span></div><div><b>${t.cleared}</b><span>깬 스테이지 / ${t.count}</span></div><div><b>${rank >= 0 ? rank + 1 + '위' : '-'}</b><span>랭킹</span></div></div>`;
   }
   // 내 티어 카드 (점수 · 다음 단계까지)
   function tierCard() {
+    if (!S.gameLoaded) return '<div class="tier-card loading"><span class="dim">기록을 불러오는 중…</span></div>';
     const t = gameTotals(), tier = tierOf(t.stars * STAR_PTS, myRank());
     const pct = tier.next ? Math.round((tier.points - tier.from) / (tier.next - tier.from) * 100) : 100;
     return `<div class="tier-card" style="--tc:${tier.color}">${tierBadge(tier, 'xl')}
@@ -334,7 +336,7 @@
 
   function renderGameMap(top, list) {
     const t = gameTotals();
-    top.innerHTML = `<h2>프롬프트 퍼즐</h2>${tierBadge(tierOf(t.stars * STAR_PTS, myRank()), 'sm')}<span class="chip">★ ${t.stars} / ${t.max}</span>`;
+    top.innerHTML = `<h2>프롬프트 퍼즐</h2>${!S.gameLoaded ? '' : tierBadge(tierOf(t.stars * STAR_PTS, myRank()), 'sm')}<span class="chip">★ ${t.stars} / ${t.max}</span>`;
     if (!S.stages.length) { list.innerHTML = '<div class="empty"><b>🧩</b>스테이지를 불러오는 중이에요…</div>'; return; }
     const worlds = [...new Map(S.stages.map(s => [s.world, s.world_name])).entries()];
     const firstOpen = S.stages.find(s => unlocked(s) && !((S.gprog.get(s.id) || {}).stars > 0));
@@ -740,7 +742,9 @@
       case 'rename': rename(); break;
       case 'restart':
         if (!confirm('새 게스트로 처음부터 시작할까요? 지금 계정으로는 다시 돌아올 수 없어요.')) break;
-        await sb.auth.signOut(); me = null; location.hash = ''; renderWelcome(); break;
+        await sb.auth.signOut(); me = null; location.hash = '';
+        Object.assign(S, { tab: 'game', gprog: new Map(), gameLoaded: false, gboard: [], gboardLoaded: false, stage: null, prob: null });
+        renderWelcome(); break;
       // 하드 모드
       case 'problem': go('#/p/' + id); break;
       case 'run': runPrompt('run'); break;
