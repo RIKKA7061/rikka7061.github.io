@@ -1,10 +1,13 @@
 # Eleven Prompt
 
-eleven.me.kr 의 **AI 활용 능력 시험** 웹 앱. 업무 문서 문제를 프롬프트로 풀면, 그 프롬프트를 실제 AI(Claude Haiku 5.5)로 돌려 숨은 테스트로 채점하고 랭킹을 매깁니다. 프로필과 1:1 메시지(예전 Eleven Talk)도 그대로 들어 있어요.
+eleven.me.kr 의 **프롬프트 조립 퍼즐 게임**. 블록 코딩처럼 프롬프트 블록(할 일 · 형식 · 조건 · 문서 …)을 끌어다 조립해서 AI가 업무를 정확히 해내게 만들면 별을 받아요. 프로필과 1:1 메시지(예전 Eleven Talk)도 그대로 들어 있어요.
+
+- **기본 게임은 AI API 를 쓰지 않아요.** 블록 조합마다 AI 대답을 미리 써 두고, 서버가 조합을 판정해서 그 대답을 보여 줘요 (운영 비용 0원).
+- **하드 모드(AI 채점)** 는 준비만 해 뒀어요. 프롬프트를 직접 써서 실제 AI(Claude Haiku 5.5)로 채점하는 방식이고, `config.js` 의 `aiProblems: true` 로 켭니다.
 
 - 화면: 이 저장소 (GitHub Pages 로 배포, `main` 에 올리면 자동)
 - 서버: [Supabase](https://supabase.com) 무료 요금제 (로그인 · 데이터베이스 · 실시간 · 프로필 사진 · 채점 함수)
-- AI: [Anthropic](https://console.anthropic.com) Claude Haiku 5.5 (채점할 때만 호출, 사용한 만큼 요금)
+- AI: 하드 모드를 켤 때만 [Anthropic](https://console.anthropic.com) Claude Haiku 5.5 (사용한 만큼 요금)
 
 ## 처음 한 번만: 서버 연결하기
 
@@ -31,7 +34,15 @@ eleven.me.kr 의 **AI 활용 능력 시험** 웹 앱. 업무 문서 문제를 �
    > 이 두 값은 원래 공개되는 값이라 괜찮아요. 데이터는 `schema.sql` 의 보안 규칙(RLS)이 지켜요.
    > **service_role 키 · secret 키(`sb_secret_...`)는 절대 넣지 마세요.**
 
-## AI 채점 켜기 (문제 풀이 기능)
+## 게임 켜기
+
+SQL Editor 에서 [`supabase/game.sql`](supabase/game.sql) → [`supabase/stages.sql`](supabase/stages.sql) 순서로 Run. 끝.
+
+- 스테이지 추가 · 수정: `supabase/build_stages.py` 의 `STAGES` 를 고치고 `python3 supabase/build_stages.py` → 새 `stages.sql` 을 Run
+- 별: ★ 성공 · ★ 기준 블록 수 이하 · ★ 3번 안에 성공. 별 계산과 기록은 서버(`run_stage` 함수)가 해서 조작할 수 없어요
+- ⚠️ 이 저장소는 공개라서 `build_stages.py` · `stages.sql` 의 정답도 GitHub 에서 보여요. 정답을 숨기려면 문제 원본을 비공개 저장소로 옮기세요
+
+## 하드 모드 켜기 (AI 채점, 선택)
 
 1. **데이터베이스**: SQL Editor 에서 [`supabase/prompt.sql`](supabase/prompt.sql) → [`supabase/problems.sql`](supabase/problems.sql) 순서로 Run.
 2. **Anthropic API 키**: [console.anthropic.com](https://console.anthropic.com) → Billing 에서 크레딧 충전(최소 $5) → Settings → **API Keys** → Create Key.
@@ -54,9 +65,10 @@ eleven.me.kr 의 **AI 활용 능력 시험** 웹 앱. 업무 문서 문제를 �
 
 | 화면 | 할 수 있는 것 |
 |---|---|
-| 문제 | 업무 문서 문제 8개 (입문~어려움), 내 최고 점수, 해결·도전 인원 |
-| 문제 풀이 | 문제 설명 · 예시, 프롬프트 작성(자동 저장), 예시로 실행, 제출해서 숨은 테스트 채점, 테스트별 통과·실패 이유, 내 제출 기록 불러오기 |
-| 랭킹 | 문제별 최고 점수의 합으로 순위, 내 순위 |
+| 게임 | 월드 지도, 업무 문서 마을 8스테이지 (앞 스테이지를 깨면 열림), 별 기록 |
+| 스테이지 | 의뢰 · 문서, 블록 팔레트(종류별 색), 끌어다 놓기 또는 눌러서 넣기 · 순서 바꾸기 · 빼기, 완성된 프롬프트 글로 보기, 실행 → AI 대답 · 별 · 힌트 |
+| 랭킹 | 별 개수 순 (같으면 적은 블록), 내 순위 |
+| 하드 모드 (꺼 둠) | 프롬프트를 직접 써서 AI 로 채점하는 문제 8개 |
 | 로그인 | 이메일 · 비밀번호로 가입 / 로그인 |
 | 프로필 만들기 | 아이디(@), 이름, 상태 메시지 |
 | 친구 | 아이디로 친구 찾기 · 추가 · 삭제, 이름 검색, 프로필 보기 |
@@ -73,10 +85,12 @@ eleven.me.kr 의 **AI 활용 능력 시험** 웹 앱. 업무 문서 문제를 �
 | 파일 | 내용 |
 |---|---|
 | `index.html` | 화면 틀 |
-| `assets/app.js` | 앱 동작 전부 (문제 · 랭킹 · 채팅 · 프로필) |
+| `assets/app.js` | 앱 동작 전부 (게임 · 랭킹 · 채팅 · 프로필 · 하드 모드) |
 | `assets/app.css` | 꾸밈 |
 | `config.js` | 앱 이름, Supabase 연결 정보 |
 | `supabase/schema.sql` | 프로필 · 친구 · 메시지 · 보안 규칙 · 실시간 · 사진 저장소 |
+| `supabase/game.sql` | 게임: 스테이지 · 실행 기록 · 진행 · 랭킹, 판정 함수 `run_stage` (정답은 앱에 안 보임) |
+| `supabase/stages.sql` | 스테이지 내용 (`build_stages.py` 로 만듦) |
 | `supabase/prompt.sql` | 문제 · 테스트 · 제출 · 랭킹 (숨은 테스트는 채점 함수만 읽음) |
 | `supabase/problems.sql` | 문제 내용 (`build_problems.py` 로 만듦) |
 | `supabase/functions/grade/index.ts` | 채점 함수 (Edge Function): 프롬프트를 Claude Haiku 5.5 로 실행 → 채점 → 기록 |

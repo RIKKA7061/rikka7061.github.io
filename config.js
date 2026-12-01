@@ -6,6 +6,8 @@
 // 절대 넣으면 안 되는 것: service_role 키, secret 키 (sb_secret_...)
 window.ELEVEN_CONFIG = {
   appName: 'Eleven Prompt',
+  // AI 채점 하드 모드 (supabase/prompt.sql · grade 함수 · Anthropic API 키가 준비되면 true)
+  aiProblems: false,
   supabaseUrl: 'https://xxdrpdsymuiobrlhwmis.supabase.co',
   supabaseKey: 'sb_publishable_AUHmjDGn0Y6Qehvzt1UoyQ_Pep8Dwzx'
 };

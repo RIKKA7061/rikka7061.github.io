@@ -68,6 +68,7 @@
     edit: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>',
     self: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h16v12H8l-4 4z"/><path d="M8 9h8M8 12h5"/></svg>',
     unfriend: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="10" cy="8" r="4"/><path d="M3 21c0-3.9 3.1-7 7-7 1.6 0 3 .5 4.2 1.4M16 17h6"/></svg>',
+    game: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h4V6a2 2 0 1 1 4 0v2h4v4h-2a2 2 0 1 0 0 4h2v4H4v-4h2a2 2 0 1 0 0-4H4z"/></svg>',
     problems: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3" width="16" height="18" rx="3"/><path d="M8 8h8M8 12h8M8 16h5"/></svg>',
     rank: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M7 6H4a3 3 0 0 0 3 4M17 6h3a3 3 0 0 1-3 4"/></svg>',
     search: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>'
@@ -76,7 +77,8 @@
   // ---------- 상태 ----------
   let sb = null, me = null, channel = null;
   const S = {
-    tab: 'problems', filter: '',
+    tab: 'game', filter: '',
+    stages: [], gprog: new Map(), gstats: new Map(), gboard: [], gboardLoaded: false, stage: null,
     problems: [], progress: new Map(), stats: new Map(), board: [], prob: null, running: false,
     friends: [], friendIds: new Set(),
     rooms: [], profiles: new Map(),
@@ -125,7 +127,8 @@
   function cleanup() {
     if (channel && sb) sb.removeChannel(channel);
     channel = null; me = null;
-    Object.assign(S, { tab: 'problems', filter: '', friends: [], friendIds: new Set(), rooms: [], profiles: new Map(), room: null, msgs: [], problems: [], progress: new Map(), stats: new Map(), board: [], boardLoaded: false, prob: null });
+    Object.assign(S, { stages: [], gprog: new Map(), gstats: new Map(), gboard: [], gboardLoaded: false, stage: null });
+    Object.assign(S, { tab: 'game', filter: '', friends: [], friendIds: new Set(), rooms: [], profiles: new Map(), room: null, msgs: [], problems: [], progress: new Map(), stats: new Map(), board: [], boardLoaded: false, prob: null });
     document.title = APP;
   }
 
@@ -150,7 +153,7 @@
   function renderAuth(mode, notice) {
     const signup = mode === 'signup';
     $app.innerHTML = `<div class="center-page"><form class="card" id="authForm" novalidate>
-      <div class="brand"><img src="assets/logo.svg" alt=""><h1>${esc(APP)}</h1><p>AI를 얼마나 잘 쓰는지, 문제로 증명해요</p></div>
+      <div class="brand"><img src="assets/logo.svg" alt=""><h1>${esc(APP)}</h1><p>프롬프트 블록을 조립해 AI를 움직이는 퍼즐 게임</p></div>
       <div class="seg" role="tablist">
         <button type="button" role="tab" aria-selected="${!signup}" data-mode="login">로그인</button>
         <button type="button" role="tab" aria-selected="${signup}" data-mode="signup">회원가입</button>
@@ -241,9 +244,10 @@
   // =====================================================
   function startApp() {
     $app.innerHTML = `<div class="shell">
-      <nav class="tabbar" aria-label="메뉴">
+      <nav class="tabbar${cfg.aiProblems ? ' five' : ''}" aria-label="메뉴">
         <div class="logo"><img src="assets/logo.svg" alt="${esc(APP)}"></div>
-        <button type="button" data-tab="problems">${ICON.problems}<span>문제</span></button>
+        <button type="button" data-tab="game">${ICON.game}<span>게임</span></button>
+        ${cfg.aiProblems ? `<button type="button" data-tab="problems">${ICON.problems}<span>하드 모드</span></button>` : ''}
         <button type="button" data-tab="rank">${ICON.rank}<span>랭킹</span></button>
         <button type="button" data-tab="chats">${ICON.chats}<span>채팅</span><span class="badge" id="tabBadge" hidden></span></button>
         <button type="button" data-tab="more">${ICON.more}<span>더보기</span></button>
@@ -253,7 +257,7 @@
     </div>`;
     renderRoomEmpty();
     route();
-    Promise.all([loadFriends(), loadRooms(), loadProblems()]).then(() => renderSide());
+    Promise.all([loadFriends(), loadRooms(), loadGame(), cfg.aiProblems ? loadProblems() : null]).then(() => renderSide());
     subscribe();
   }
 
@@ -262,10 +266,12 @@
     const h = location.hash;
     const m = h.match(/^#\/room\/([0-9a-f-]{36})$/);
     if (m) { if (!S.room || S.room.id !== m[1]) openRoom(m[1]); return; }
-    const pm = h.match(/^#\/p\/([a-z0-9-]{2,40})$/);
+    const sm = h.match(/^#\/s\/([a-z0-9-]{2,40})$/);
+    if (sm) { if (!S.stage || S.stage.id !== sm[1]) openStage(sm[1]); return; }
+    const pm = cfg.aiProblems && h.match(/^#\/p\/([a-z0-9-]{2,40})$/);
     if (pm) { if (!S.prob || S.prob.id !== pm[1]) openProblem(pm[1]); return; }
-    const tab = (h.match(/^#\/(problems|rank|friends|chats|more)$/) || [])[1];
-    if ((S.room || S.prob) && !wide()) closeRoom(true);
+    const tab = (h.match(/^#\/(game|problems|rank|friends|chats|more)$/) || [])[1];
+    if ((S.room || S.prob || S.stage) && !wide()) closeRoom(true);
     if (tab) S.tab = tab;
     renderSide();
   }
@@ -304,8 +310,9 @@
     document.querySelectorAll('.tabbar [data-tab]').forEach(b => { if (b.dataset.tab === S.tab) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
     const top = $('#top'), list = $('#list');
     const q = S.filter.toLowerCase();
+    if (S.tab === 'game') return renderGameMap(top, list);
     if (S.tab === 'problems') return renderProblemList(top, list);
-    if (S.tab === 'rank') return renderRank(top, list);
+    if (S.tab === 'rank') return S.rankMode === 'hard' && cfg.aiProblems ? renderRank(top, list) : renderGameRank(top, list);
     if (S.tab === 'friends') {
       top.innerHTML = `<h2>친구</h2><button class="icon-btn" data-act="add-friend" aria-label="친구 추가" title="친구 추가">${ICON.addFriend}</button>`;
       const fs = S.friends.filter(f => !q || f.name.toLowerCase().includes(q) || f.handle.includes(q));
@@ -327,9 +334,9 @@
       }).join('') : `<div class="empty"><b>💬</b>아직 대화가 없어요.<br>친구 프로필에서 1:1 채팅을 시작해 보세요.<br><br><button class="btn primary" data-act="new-chat">새 채팅</button></div>`;
     } else {
       top.innerHTML = '<h2>더보기</h2>';
-      if (!S.boardLoaded) loadBoard().then(() => { if (S.tab === 'more') renderSide(); });
+      if (!S.gboardLoaded) loadGameBoard().then(() => { if (S.tab === 'more') renderSide(); });
       list.innerHTML = `<button class="row me-row" data-act="profile" data-id="${me.id}">${avatar(me, 'lg')}<span class="txt"><span class="nm">${esc(me.name)}</span><span class="sub">@${esc(me.handle)}</span></span></button>
-        ${statCard()}
+        ${gameStatCard()}
         <div class="sec">내 계정</div>
         <button class="row" data-act="edit-profile"><span class="av sm" style="--c:var(--accent)">${ICON.edit}</span><span class="txt"><span class="nm">프로필 편집</span><span class="sub">사진 · 이름 · 상태 메시지</span></span></button>
         <button class="row" data-act="go-friends"><span class="av sm" style="--c:#4b7bd6">${ICON.friends}</span><span class="txt"><span class="nm">친구 목록</span><span class="sub">친구 ${S.friends.length}명 · 아이디로 추가</span></span></button>
@@ -339,7 +346,7 @@
         <a class="row" href="${NOTE_URL}" target="_blank" rel="noopener"><span class="av sm" style="--c:#4b7bd6">📖</span><span class="txt"><span class="nm">자동화 노트 ↗</span><span class="sub">구절·용어를 쓰면 뜻이 자동으로 들어가는 노트</span></span></a>
         <div class="sec">앱</div>
         <button class="row" data-act="logout"><span class="av sm" style="--c:#8a8299">↩</span><span class="txt"><span class="nm">로그아웃</span></span></button>
-        <p class="empty" style="padding:24px;font-size:.82rem">${esc(APP)} · AI 활용 능력 문제 풀이 · 채점 AI: Claude Haiku 5.5</p>`;
+        <p class="empty" style="padding:24px;font-size:.82rem">${esc(APP)} · 프롬프트 조립 퍼즐</p>`;
     }
   }
 
@@ -355,16 +362,16 @@
   // =====================================================
   function renderRoomEmpty() {
     const r = $('#room'); if (!r) return;
-    r.classList.remove('open', 'pane-problem');
-    r.innerHTML = `<div class="room-empty"><div><img src="assets/logo.svg" alt=""><p>${S.tab === 'chats' || S.tab === 'friends' ? '대화를 고르거나 새로 시작해 보세요' : '왼쪽에서 문제를 골라 보세요'}</p></div></div>`;
+    r.classList.remove('open', 'pane-problem', 'pane-stage');
+    r.innerHTML = `<div class="room-empty"><div><img src="assets/logo.svg" alt=""><p>${S.tab === 'chats' || S.tab === 'friends' ? '대화를 고르거나 새로 시작해 보세요' : '왼쪽에서 스테이지를 골라 보세요'}</p></div></div>`;
   }
 
   async function openRoom(id) {
-    S.prob = null;
+    S.prob = null; S.stage = null;
     S.room = { id, other: null, self: false };
     S.msgs = []; S.hasMore = false; S.otherRead = null; S.myRead = null;
     const r = $('#room');
-    r.classList.remove('pane-problem'); r.classList.add('open');
+    r.classList.remove('pane-problem', 'pane-stage'); r.classList.add('open');
     r.innerHTML = `<div class="room-top">
         <button class="icon-btn back" data-act="close-room" aria-label="뒤로">${ICON.back}</button>
         <button class="who" data-act="room-profile" id="roomWho"><span class="av sm"></span><span><b>불러오는 중…</b></span></button>
@@ -397,9 +404,9 @@
   }
 
   function closeRoom(fromRoute) {
-    S.room = null; S.msgs = []; S.prob = null;
+    S.room = null; S.msgs = []; S.prob = null; S.stage = null;
     renderRoomEmpty();
-    if (!fromRoute && /^#\/(room|p)\//.test(location.hash)) {
+    if (!fromRoute && /^#\/(room|p|s)\//.test(location.hash)) {
       // 앱 안에서 들어온 방이면 뒤로가기, 주소로 바로 들어온 방이면 목록 주소로 바꾸기
       if (navigated) history.back(); else history.replaceState(null, '', '#/' + S.tab);
     }
@@ -559,7 +566,7 @@
     const f = w.querySelector('input, button.btn'); f && setTimeout(() => f.focus(), 40);
   }
   function closeSheet() { const w = $('.sheet-wrap'); if (w) w.remove(); }
-  addEventListener('keydown', e => { if (e.key === 'Escape') { if ($('.sheet-wrap')) closeSheet(); else if ((S.room || S.prob) && !wide()) closeRoom(); } });
+  addEventListener('keydown', e => { if (e.key === 'Escape') { if ($('.sheet-wrap')) closeSheet(); else if ((S.room || S.prob || S.stage) && !wide()) closeRoom(); } });
   const head = title => `<div class="sheet-head"><h3>${esc(title)}</h3><button class="icon-btn" data-act="close-sheet" aria-label="닫기">${ICON.close}</button></div>`;
 
   async function showProfile(id) {
@@ -658,8 +665,228 @@
   }
 
 
+
   // =====================================================
-  //  문제 (AI 활용 능력 시험)
+  //  게임: 프롬프트 조립 퍼즐 (AI API 없이, 결과는 서버가 미리 써 둔 것)
+  // =====================================================
+  const CATS = { role: '역할', task: '할 일', format: '출력 형식', rule: '조건', data: '자료', input: '문서' };
+  const CAT_ORDER = ['input', 'task', 'role', 'format', 'rule', 'data'];
+  async function loadGame() {
+    const [st, pg, ss] = await Promise.all([sb.rpc('game_stage_list'), sb.rpc('my_game_progress'), sb.rpc('game_stage_stats')]);
+    if (st.error) { toast(errText(st.error) + ' (supabase/game.sql 을 실행했는지 확인해 주세요)'); return; }
+    S.stages = st.data || [];
+    S.gprog = new Map((pg.data || []).map(r => [r.stage_id, r]));
+    S.gstats = new Map((ss.data || []).map(r => [r.stage_id, r]));
+  }
+  async function loadGameBoard() {
+    const { data, error } = await sb.rpc('game_leaderboard', { lim: 100 });
+    S.gboardLoaded = true;
+    if (error) { toast(errText(error)); return; }
+    S.gboard = data || [];
+  }
+  const stars = n => '★'.repeat(n) + '☆'.repeat(3 - n);
+  function unlocked(st) {
+    const prev = S.stages.filter(x => x.world === st.world && x.seq < st.seq).pop();
+    return !prev || ((S.gprog.get(prev.id) || {}).stars || 0) > 0;
+  }
+  function gameTotals() {
+    let st = 0, cleared = 0;
+    S.gprog.forEach(r => { st += r.stars; if (r.stars > 0) cleared++; });
+    return { stars: st, cleared, max: S.stages.length * 3, count: S.stages.length };
+  }
+  function gameStatCard() {
+    const t = gameTotals(), rank = S.gboard.findIndex(r => r.user_id === me.id);
+    return `<div class="stat-card"><div><b>★ ${t.stars}</b><span>별 / ${t.max}</span></div><div><b>${t.cleared}</b><span>깬 스테이지 / ${t.count}</span></div><div><b>${rank >= 0 ? rank + 1 + '위' : '-'}</b><span>랭킹</span></div></div>`;
+  }
+
+  function renderGameMap(top, list) {
+    const t = gameTotals();
+    top.innerHTML = `<h2>프롬프트 퍼즐</h2><span class="chip">★ ${t.stars} / ${t.max}</span>`;
+    if (!S.stages.length) { list.innerHTML = '<div class="empty"><b>🧩</b>스테이지를 불러오는 중이에요…</div>'; return; }
+    const worlds = [...new Map(S.stages.map(s => [s.world, s.world_name])).entries()];
+    const firstOpen = S.stages.find(s => unlocked(s) && !((S.gprog.get(s.id) || {}).stars > 0));
+    list.innerHTML = `<div class="howto"><b>🧩 이렇게 해요</b> 의뢰를 읽고 <b>블록</b>을 골라 프롬프트를 조립한 뒤 <b>▶ 실행</b>! 필요한 블록만 정확히 넣으면 AI가 완벽하게 일해요.
+        <span>★ 성공 · ★ 블록 수 기준 이하 · ★ 3번 안에 성공</span></div>` +
+      worlds.map(([w, name]) => `<div class="world"><div class="world-head"><span>WORLD ${w}</span><b>🏘 ${esc(name)}</b></div><div class="path">` +
+        S.stages.filter(s => s.world === w).map((s, i) => {
+          const g = S.gprog.get(s.id), open = unlocked(s), st = g ? g.stars : 0, cur = firstOpen && firstOpen.id === s.id;
+          return `<button class="node${open ? '' : ' lock'}${st ? ' done' : ''}${cur ? ' cur' : ''}${S.stage && S.stage.id === s.id ? ' on' : ''}" style="--x:${[0, 1, 2, 1][i % 4]}" data-act="${open ? 'stage' : 'locked'}" data-id="${s.id}">
+            <span class="dot">${open ? `${w}-${s.seq}` : '🔒'}</span>
+            <span class="ninfo"><b>${esc(s.title)}</b><span class="nst">${st ? stars(st) : cur ? '▶ 도전!' : open ? '도전 가능' : '잠김'}</span></span></button>`;
+        }).join('') + '</div></div>').join('');
+  }
+
+  function renderGameRank(top, list) {
+    top.innerHTML = `<h2>랭킹</h2><button class="icon-btn" data-act="refresh-grank" aria-label="새로고침" title="새로고침">↻</button>`;
+    const seg = cfg.aiProblems ? `<div class="seg mini"><button aria-selected="true" data-act="rank-mode" data-id="game">게임</button><button aria-selected="false" data-act="rank-mode" data-id="hard">하드 모드</button></div>` : '';
+    if (!S.gboardLoaded) { list.innerHTML = seg + '<div class="empty">랭킹을 불러오는 중…</div>'; loadGameBoard().then(() => { if (S.tab === 'rank') renderSide(); }); return; }
+    if (!S.gboard.length) { list.innerHTML = seg + gameStatCard() + '<div class="empty"><b>🏆</b>아직 랭킹이 없어요.<br>첫 스테이지를 깨고 1위에 올라 보세요!</div>'; return; }
+    const medal = i => ['🥇', '🥈', '🥉'][i] || `<span class="rnum">${i + 1}</span>`;
+    list.innerHTML = seg + gameStatCard() + '<div class="sec">별 개수 순 · 같으면 적은 블록으로 깬 사람이 위</div>' + S.gboard.map((r, i) => `
+      <button class="row${r.user_id === me.id ? ' on' : ''}" data-act="profile" data-id="${r.user_id}"><span class="medal">${medal(i)}</span>${avatar({ id: r.user_id, name: r.name, avatar_url: r.avatar_url })}
+        <span class="txt"><span class="nm">${esc(r.name)}${r.user_id === me.id ? ' <small>(나)</small>' : ''}</span><span class="sub">@${esc(r.handle)} · ${r.cleared}스테이지 · 블록 ${r.blocks}개</span></span>
+        <span class="meta"><b class="pts">★ ${r.stars}</b></span></button>`).join('');
+  }
+
+  // ----- 스테이지 화면 -----
+  const blocksKey = id => 'eg-blocks-' + (me ? me.id : '') + '-' + id;
+  const inlineMd = t => esc(t).replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>').replace(/`([^`]+)`/g, '<code>$1</code>');
+  function openStage(id) {
+    const st = S.stages.find(x => x.id === id);
+    if (!st) { if (!S.stages.length) { loadGame().then(() => { if (S.stages.some(x => x.id === id)) openStage(id); else toast('없는 스테이지예요'); }); } else toast('없는 스테이지예요'); return; }
+    if (!unlocked(st)) { toast('앞 스테이지를 먼저 깨 주세요 🔒'); history.replaceState(null, '', '#/game'); return; }
+    S.room = null; S.msgs = []; S.prob = null;
+    let saved = []; try { saved = JSON.parse(localStorage.getItem(blocksKey(id)) || '[]'); } catch (_) {}
+    const ids = st.palette.map(b => b.id);
+    S.stage = { id, data: st, blocks: saved.filter(b => ids.includes(b)) };
+    const g = S.gprog.get(id);
+    const r = $('#room');
+    r.classList.remove('pane-problem'); r.classList.add('open', 'pane-stage');
+    const pal = CAT_ORDER.filter(c => st.palette.some(b => b.cat === c)).map(c =>
+      `<div class="pgroup"><span class="pcat c-${c}">${CATS[c]}</span>${st.palette.filter(b => b.cat === c).map(b => blockHtml(b, false)).join('')}</div>`).join('');
+    r.innerHTML = `<div class="room-top"><button class="icon-btn back" data-act="close-room" aria-label="뒤로">${ICON.back}</button>
+        <div class="ptitle"><b>${st.world}-${st.seq} ${esc(st.title)}</b><small>${g && g.stars ? `<span class="stars">${stars(g.stars)}</span> 최고 기록 · 블록 ${g.best_blocks}개` : '기준 블록 ' + st.par + '개'}</small></div></div>
+      <div class="sv" id="sv">
+        <section class="brief"><div class="client">📨 ${esc(st.client)}의 의뢰</div><p>${inlineMd(st.brief)}</p></section>
+        <details class="doc"><summary>📄 ${esc(st.doc_title)} 보기 <small>(AI에게 넘겨줄 문서)</small></summary><pre>${esc(st.doc)}</pre></details>
+        <div class="bench">
+          <section class="palette"><h4>블록 <small>눌러서 넣거나 끌어다 놓기</small></h4><div id="pal">${pal}</div></section>
+          <section class="scriptbox"><h4>내 프롬프트 <span class="cnt" id="bcount"></span></h4>
+            <div class="script" id="script"></div>
+            <details class="preview"><summary>완성된 프롬프트 글로 보기</summary><pre id="ptxt"></pre></details>
+          </section>
+        </div>
+      </div>
+      <div class="runbar"><button class="btn" data-act="g-clear">비우기</button><button class="btn primary" data-act="g-run" id="gRun">▶ 실행</button></div>`;
+    if (location.hash !== '#/s/' + id) { history.pushState(null, '', '#/s/' + id); navigated = true; }
+    if (S.tab !== 'game' && !wide()) S.tab = 'game';
+    renderSide();
+    renderScript();
+  }
+  function blockHtml(b, inScript) {
+    return `<div class="blk c-${b.cat}" data-bid="${esc(b.id)}" ${inScript ? '' : 'role="button" tabindex="0"'} aria-label="${esc(CATS[b.cat] + ': ' + b.text)}">
+      <span class="bt">${esc(b.text)}</span>${inScript ? `<button class="bx" data-act="g-remove" data-id="${esc(b.id)}" aria-label="빼기">✕</button>` : ''}</div>`;
+  }
+  function setBlocks(list) {
+    if (!S.stage) return;
+    S.stage.blocks = list;
+    try { localStorage.setItem(blocksKey(S.stage.id), JSON.stringify(list)); } catch (_) {}
+    renderScript();
+  }
+  function renderScript() {
+    const st = S.stage && S.stage.data; if (!st) return;
+    const byId = Object.fromEntries(st.palette.map(b => [b.id, b]));
+    const used = new Set(S.stage.blocks);
+    $('#script').innerHTML = `<div class="hat">🤖 AI에게 시키기</div>` +
+      (S.stage.blocks.length ? S.stage.blocks.map(id => blockHtml(byId[id], true)).join('') : '<div class="drop-hint">블록을 눌러서 넣거나<br>여기로 끌어오세요</div>') + '<div class="cap"></div>';
+    document.querySelectorAll('#pal .blk').forEach(el => el.classList.toggle('used', used.has(el.dataset.bid)));
+    const n = S.stage.blocks.length;
+    $('#bcount').innerHTML = `${n}개 · 기준 ${st.par}개${n > st.par ? ' <b class="over">초과</b>' : ''}`;
+    $('#ptxt').textContent = S.stage.blocks.map(id => byId[id].cat === 'input' ? `[${st.doc_title}]\n${st.doc}` : byId[id].text).join('\n') || '(아직 비어 있어요)';
+    $('#gRun').disabled = !n;
+  }
+
+  // ----- 블록 끌어다 놓기 (마우스 · 터치 둘 다). 움직이지 않고 누르면 '넣기' -----
+  let drag = null;
+  document.addEventListener('pointerdown', e => {
+    const el = e.target.closest('.pane-stage .blk');
+    if (!el || e.target.closest('.bx') || !S.stage || e.button > 0) return;
+    const from = el.closest('#script') ? 'script' : 'pal';
+    if (from === 'pal' && el.classList.contains('used')) return;
+    drag = { el, bid: el.dataset.bid, from, x: e.clientX, y: e.clientY, started: false, id: e.pointerId };
+    el.setPointerCapture && el.setPointerCapture(e.pointerId);
+  });
+  document.addEventListener('pointermove', e => {
+    if (!drag || e.pointerId !== drag.id) return;
+    if (!drag.started) {
+      if (Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 6) return;
+      drag.started = true;
+      const r = drag.el.getBoundingClientRect();
+      drag.ghost = drag.el.cloneNode(true); drag.ghost.classList.add('ghost'); drag.ghost.style.width = r.width + 'px';
+      drag.dx = e.clientX - r.left; drag.dy = e.clientY - r.top;
+      document.body.appendChild(drag.ghost);
+      if (drag.from === 'script') drag.el.classList.add('dragging');
+      drag.ph = document.createElement('div'); drag.ph.className = 'ph';
+    }
+    e.preventDefault();
+    // 화면 위아래 끝으로 끌면 저절로 스크롤 (휴대폰에서 아래 '내 프롬프트'까지 끌고 갈 수 있게)
+    const sv = $('#sv');
+    if (sv) { const vr = sv.getBoundingClientRect(); if (e.clientY > vr.bottom - 70) sv.scrollTop += 14; else if (e.clientY < vr.top + 50) sv.scrollTop -= 14; }
+    drag.ghost.style.transform = `translate(${e.clientX - drag.dx}px, ${e.clientY - drag.dy}px) rotate(-2deg)`;
+    const sc = $('#script'), rect = sc.getBoundingClientRect();
+    const inside = e.clientX > rect.left - 30 && e.clientX < rect.right + 30 && e.clientY > rect.top - 30 && e.clientY < rect.bottom + 40;
+    if (inside) {
+      const items = [...sc.querySelectorAll('.blk:not(.dragging)')];
+      const idx = items.filter(it => { const b = it.getBoundingClientRect(); return b.top + b.height / 2 < e.clientY; }).length;
+      drag.idx = idx;
+      const ref = items[idx] || sc.querySelector('.drop-hint') || sc.querySelector('.cap');
+      if (drag.ph.nextSibling !== ref) sc.insertBefore(drag.ph, ref);
+    } else { drag.idx = null; drag.ph.remove(); }
+  }, { passive: false });
+  function endDrag(e, cancel) {
+    if (!drag || (e && e.pointerId !== drag.id)) return;
+    const d = drag; drag = null;
+    if (!d.started) { if (!cancel && d.from === 'pal') setBlocks(S.stage.blocks.concat(d.bid)); return; }
+    d.ghost.remove(); d.ph.remove(); d.el.classList.remove('dragging');
+    if (cancel) return renderScript();
+    const list = S.stage.blocks.filter(b => b !== d.bid);
+    if (d.idx !== null && d.idx !== undefined) { list.splice(Math.min(d.idx, list.length), 0, d.bid); setBlocks(list); }
+    else if (d.from === 'script') setBlocks(list); // 밖으로 끌어내면 빼기
+    else renderScript();
+  }
+  document.addEventListener('pointerup', e => endDrag(e, false));
+  document.addEventListener('pointercancel', e => endDrag(e, true));
+  document.addEventListener('keydown', e => { // 키보드로도: 블록에서 엔터 → 넣기
+    const el = e.target.closest && e.target.closest('#pal .blk');
+    if (el && (e.key === 'Enter' || e.key === ' ') && !el.classList.contains('used')) { e.preventDefault(); setBlocks(S.stage.blocks.concat(el.dataset.bid)); }
+  });
+
+  // ----- 실행 → 결과 -----
+  let gRunning = false;
+  async function runStage() {
+    if (!S.stage || gRunning) return;
+    if (!S.stage.blocks.length) return toast('블록을 먼저 넣어 주세요');
+    gRunning = true; const btn = $('#gRun'); btn.disabled = true; btn.textContent = 'AI가 생각하는 중…';
+    const st = S.stage.data;
+    try {
+      const { data, error } = await sb.rpc('run_stage', { stage: st.id, blocks: S.stage.blocks });
+      if (error) return toast(errText(error));
+      const prev = S.gprog.get(st.id);
+      if (data.success) {
+        S.gprog.set(st.id, { stage_id: st.id, stars: Math.max(data.stars, prev ? prev.stars : 0), best_blocks: Math.min(data.blocks, prev && prev.best_blocks ? prev.best_blocks : 99), attempts: data.tries });
+        S.gboardLoaded = false;
+        sb.rpc('game_stage_stats').then(({ data: ss }) => { if (ss) S.gstats = new Map(ss.map(r => [r.stage_id, r])); });
+        renderSide();
+      }
+      showOutcome(data, st);
+    } finally { gRunning = false; if (btn.isConnected) { btn.textContent = '▶ 실행'; btn.disabled = !S.stage || !S.stage.blocks.length; } }
+  }
+  function showOutcome(d, st) {
+    sheet(`<div class="outcome ${d.success ? 'win' : 'lose'}">
+        <div class="ai-head"><span class="ai-face">🤖</span><b>AI의 대답</b></div>
+        <pre class="ai-out" id="aiOut"></pre>
+        <div class="verdict" id="verdict" hidden>
+          ${d.success ? `<div class="big-stars">${[1, 2, 3].map(i => `<span class="${i <= d.stars ? 'on' : ''}" style="--i:${i}">★</span>`).join('')}</div>
+            <h3>클리어!</h3>
+            <ul class="star-why"><li class="on">★ 성공</li><li class="${d.blocks <= d.par ? 'on' : ''}">★ 블록 ${d.blocks}개 (기준 ${d.par}개 이하)</li><li class="${d.tries <= 3 ? 'on' : ''}">★ ${d.tries}번째 시도 (3번 안에)</li></ul>`
+          : '<h3>앗, 아쉬워요!</h3>'}
+          <p class="gwhy">${d.success ? '' : '💡 '}${esc(d.why || '')}</p>
+          <div class="actions">${d.success
+            ? `<button class="btn" data-act="g-retry">다시 해 보기</button>${d.next_stage ? `<button class="btn primary" data-act="g-next" data-id="${esc(d.next_stage)}">다음 스테이지 →</button>` : '<button class="btn primary" data-act="close-sheet">월드 클리어! 🎉</button>'}`
+            : '<button class="btn primary" data-act="g-retry">블록 고치기</button>'}</div>
+        </div></div>`, w => {
+      const out = w.querySelector('#aiOut'), text = d.output || '';
+      const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+      let i = 0; const step = Math.max(1, Math.ceil(text.length / 70));
+      const done = () => { out.textContent = text; const v = w.querySelector('#verdict'); if (v) v.hidden = false; };
+      if (reduce) return done();
+      const t = setInterval(() => { i += step; out.textContent = text.slice(0, i); if (i >= text.length || !out.isConnected) { clearInterval(t); done(); } }, 16);
+      out.addEventListener('click', () => { i = text.length; });
+    });
+  }
+
+  // =====================================================
+  //  문제 (AI 활용 능력 시험) — 하드 모드, config.js 의 aiProblems: true 일 때만
   // =====================================================
   const LEVEL = ['', '입문', '보통', '어려움'];
   async function loadProblems() {
@@ -733,7 +960,7 @@
 
   const draftKey = id => 'ep-draft-' + (me ? me.id : '') + '-' + id;
   async function openProblem(id) {
-    S.room = null; S.msgs = [];
+    S.room = null; S.msgs = []; S.stage = null;
     S.prob = { id, data: null, sample: null, subs: [] };
     const r = $('#room');
     r.classList.add('open', 'pane-problem');
@@ -852,12 +1079,21 @@
   // ---------- 버튼 누르기 (한 곳에서 처리) ----------
   document.addEventListener('click', async e => {
     const tab = e.target.closest('.tabbar [data-tab]');
-    if (tab) { S.filter = ''; if ((S.room || S.prob) && !wide()) closeRoom(true); go('#/' + tab.dataset.tab); return; }
+    if (tab) { S.filter = ''; if ((S.room || S.prob || S.stage) && !wide()) closeRoom(true); go('#/' + tab.dataset.tab); return; }
     const a = e.target.closest('[data-act]'); if (!a || !me) return;
     const id = a.dataset.id;
     switch (a.dataset.act) {
       case 'profile': showProfile(id); break;
       case 'problem': go('#/p/' + id); break;
+      case 'stage': go('#/s/' + id); break;
+      case 'locked': toast('앞 스테이지를 먼저 깨 주세요 🔒'); break;
+      case 'g-run': runStage(); break;
+      case 'g-clear': setBlocks([]); break;
+      case 'g-retry': closeSheet(); break;
+      case 'g-next': closeSheet(); history.replaceState(null, '', '#/s/' + id); openStage(id); break; // 뒤로가기는 지도로
+      case 'g-remove': setBlocks(S.stage.blocks.filter(b => b !== id)); break;
+      case 'rank-mode': S.rankMode = id; renderSide(); break;
+      case 'refresh-grank': S.gboardLoaded = false; renderSide(); break;
       case 'go-friends': go('#/friends'); break;
       case 'refresh-rank': S.boardLoaded = false; renderSide(); break;
       case 'run': runPrompt('run'); break;
