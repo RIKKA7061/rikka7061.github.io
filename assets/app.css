@@ -122,7 +122,7 @@ a.row { color: inherit; text-decoration: none; }
 /* 아래 탭 (휴대폰) */
 .tabbar {
   position: fixed; left: 0; right: 0; bottom: 0; z-index: 5; height: calc(var(--tabbar) + env(safe-area-inset-bottom));
-  padding-bottom: env(safe-area-inset-bottom); display: grid; grid-template-columns: repeat(4, 1fr);
+  padding-bottom: env(safe-area-inset-bottom); display: grid; grid-template-columns: repeat(var(--tabs, 4), 1fr);
   background: color-mix(in srgb, var(--panel) 92%, transparent); backdrop-filter: blur(10px); border-top: 1px solid var(--line);
 }
 .tabbar button { border: 0; background: transparent; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; color: var(--faint); font-size: .72rem; font-weight: 700; position: relative; }
@@ -401,3 +401,52 @@ pre.good { background: color-mix(in srgb, var(--ok) 10%, var(--soft)); }
 .gwhy { margin: 8px 0 0; line-height: 1.6; font-size: .92rem; color: var(--ink); }
 .outcome .actions { grid-auto-flow: column; }
 .outcome .actions .btn { flex-direction: row; font-size: .92rem; padding: 12px; }
+
+/* =====================================================
+   게스트 입장 · 티어
+   ===================================================== */
+.welcome .card { max-width: 400px; }
+.hero-blocks { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; margin-bottom: 6px; transform: rotate(-4deg); }
+.hero-blocks .blk { font-size: .8rem; padding: 6px 12px 6px 14px; cursor: default; }
+.hero-blocks .blk:nth-child(2) { margin-left: 14px; } .hero-blocks .blk:nth-child(3) { margin-left: 28px; }
+.btn.big { padding: 15px; font-size: 1.05rem; }
+.tag { margin-left: 4px; font-weight: 600; color: var(--faint); font-size: .78em; }
+.me-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 4px 18px 10px; }
+.me-name { font-size: 1.3rem; font-weight: 800; letter-spacing: -.02em; }
+.guest-note { margin: 0 18px 4px; font-size: .82rem; color: var(--muted); line-height: 1.6; }
+
+/* 티어 배지: 육각형, 티어마다 색 */
+.tier { --s: 34px; position: relative; display: inline-grid; place-items: center; width: var(--s); height: calc(var(--s) * 1.08); flex: none;
+  clip-path: polygon(50% 0, 100% 24%, 100% 76%, 50% 100%, 0 76%, 0 24%);
+  background: linear-gradient(160deg, color-mix(in srgb, var(--tc) 55%, #fff), var(--tc) 55%, color-mix(in srgb, var(--tc) 70%, #000));
+  color: #fff; font-weight: 900; text-shadow: 0 1px 2px rgba(0,0,0,.35); vertical-align: middle; }
+.tier b { font-size: calc(var(--s) * .36); line-height: 1; margin-top: -8%; }
+.tier i { position: absolute; bottom: 14%; font-style: normal; font-size: calc(var(--s) * .22); font-weight: 800; opacity: .95; }
+.tier.sm { --s: 24px; } .tier.sm i { display: none; } .tier.sm b { margin-top: 0; }
+.tier.lg { --s: 52px; } .tier.xl { --s: 76px; }
+.tier.t-master, .tier.t-grandmaster { box-shadow: inset 0 0 0 3px rgba(255,255,255,.35); }
+.tier.t-challenger { background: linear-gradient(135deg, #fff3b0, #f2b51d 40%, #ff8a3d 70%, #a855f7); animation: shine 2.4s linear infinite; background-size: 200% 200%; }
+@keyframes shine { 0% { background-position: 0% 50%; } 50% { background-position: 100% 50%; } 100% { background-position: 0% 50%; } }
+.top .tier { margin-right: 6px; }
+
+.tier-card { display: flex; align-items: center; gap: 16px; margin: 6px 14px 8px; padding: 16px; border-radius: 18px;
+  background: linear-gradient(135deg, color-mix(in srgb, var(--tc) 22%, var(--panel)), var(--soft)); border: 1.5px solid color-mix(in srgb, var(--tc) 40%, transparent); }
+.tc-txt { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.tc-name { font-weight: 800; font-size: 1.15rem; color: color-mix(in srgb, var(--tc) 70%, var(--ink)); }
+.tc-txt b { font-size: .95rem; }
+.tc-bar { height: 8px; border-radius: 99px; background: color-mix(in srgb, var(--ink) 10%, transparent); overflow: hidden; margin-top: 4px; }
+.tc-bar i { display: block; height: 100%; border-radius: 99px; background: var(--tc); transition: width .5s; }
+.tc-txt small { color: var(--muted); font-size: .76rem; }
+.tier-ladder { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 0 14px 6px; }
+.tier-ladder > div { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 10px 4px; border-radius: 12px; background: var(--soft); text-align: center; }
+.tier-ladder span { font-size: .78rem; font-weight: 700; }
+.tier-ladder small { font-size: .68rem; color: var(--muted); }
+.rank-row { cursor: default; }
+.rank-row:hover { background: transparent; }
+.rank-row.on, .rank-row.on:hover { background: var(--accent-soft); }
+
+/* 결과 창: 점수 · 승급 */
+.gain { margin: -2px 0 6px; font-weight: 800; color: var(--accent); }
+.promo { display: flex; align-items: center; gap: 12px; justify-content: center; margin: 6px auto 8px; padding: 10px 16px; border-radius: 14px;
+  background: color-mix(in srgb, var(--tc, var(--accent)) 14%, var(--soft)); width: fit-content; animation: pop .5s ease both .5s; text-align: left; }
+.promo small { display: block; color: var(--muted); font-weight: 700; }
