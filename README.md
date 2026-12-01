@@ -1,9 +1,10 @@
-# Eleven Talk
+# Eleven Prompt
 
-eleven.me.kr 의 메신저 웹 앱. 지금은 **프로필 + 1:1 메시지**만 됩니다.
+eleven.me.kr 의 **AI 활용 능력 시험** 웹 앱. 업무 문서 문제를 프롬프트로 풀면, 그 프롬프트를 실제 AI(Claude Haiku 5.5)로 돌려 숨은 테스트로 채점하고 랭킹을 매깁니다. 프로필과 1:1 메시지(예전 Eleven Talk)도 그대로 들어 있어요.
 
 - 화면: 이 저장소 (GitHub Pages 로 배포, `main` 에 올리면 자동)
-- 서버: [Supabase](https://supabase.com) 무료 요금제 (로그인 · 데이터베이스 · 실시간 · 프로필 사진)
+- 서버: [Supabase](https://supabase.com) 무료 요금제 (로그인 · 데이터베이스 · 실시간 · 프로필 사진 · 채점 함수)
+- AI: [Anthropic](https://console.anthropic.com) Claude Haiku 5.5 (채점할 때만 호출, 사용한 만큼 요금)
 
 ## 처음 한 번만: 서버 연결하기
 
@@ -30,10 +31,32 @@ eleven.me.kr 의 메신저 웹 앱. 지금은 **프로필 + 1:1 메시지**만 �
    > 이 두 값은 원래 공개되는 값이라 괜찮아요. 데이터는 `schema.sql` 의 보안 규칙(RLS)이 지켜요.
    > **service_role 키 · secret 키(`sb_secret_...`)는 절대 넣지 마세요.**
 
+## AI 채점 켜기 (문제 풀이 기능)
+
+1. **데이터베이스**: SQL Editor 에서 [`supabase/prompt.sql`](supabase/prompt.sql) → [`supabase/problems.sql`](supabase/problems.sql) 순서로 Run.
+2. **Anthropic API 키**: [console.anthropic.com](https://console.anthropic.com) → Billing 에서 크레딧 충전(최소 $5) → Settings → **API Keys** → Create Key.
+   - **Limits** 에서 월 사용 한도를 꼭 걸어 두세요 (예: $10). 예상 비용: 제출 1번에 약 1원.
+3. **채점 함수 배포**: Supabase 대시보드 → **Edge Functions** → Deploy a new function → **Via Editor**
+   - 이름: `grade` (꼭 이 이름)
+   - 내용: [`supabase/functions/grade/index.ts`](supabase/functions/grade/index.ts) 를 통째로 붙여 넣고 **Deploy**
+4. **비밀 값**: Edge Functions → **Secrets** 에서 `ANTHROPIC_API_KEY` = 2번에서 만든 키 추가.
+   - 선택: `DAILY_RUNS`(한 사람 하루 예시 실행, 기본 30), `DAILY_SUBMITS`(하루 제출, 기본 20), `GLOBAL_DAILY_CALLS`(사이트 전체 하루 AI 호출, 기본 5000)
+   - API 키는 이 비밀 값에만 넣고, `config.js` 나 저장소에는 절대 넣지 마세요.
+
+> 채점이 "다시 로그인해 주세요"로 계속 실패하면: 함수 설정에서 *Verify JWT* 를 끄세요. 함수가 직접 로그인을 확인합니다.
+
+### 문제 추가 · 수정
+
+`supabase/build_problems.py` 의 `PROBLEMS` 를 고치고 `python3 supabase/build_problems.py` → 새로 만들어진 `problems.sql` 을 SQL Editor 에서 Run.
+문제마다 공개 예시 1개 + 숨은 테스트 4개, 채점 규칙 종류는 파일 맨 위 설명을 보세요.
+
 ## 기능
 
 | 화면 | 할 수 있는 것 |
 |---|---|
+| 문제 | 업무 문서 문제 8개 (입문~어려움), 내 최고 점수, 해결·도전 인원 |
+| 문제 풀이 | 문제 설명 · 예시, 프롬프트 작성(자동 저장), 예시로 실행, 제출해서 숨은 테스트 채점, 테스트별 통과·실패 이유, 내 제출 기록 불러오기 |
+| 랭킹 | 문제별 최고 점수의 합으로 순위, 내 순위 |
 | 로그인 | 이메일 · 비밀번호로 가입 / 로그인 |
 | 프로필 만들기 | 아이디(@), 이름, 상태 메시지 |
 | 친구 | 아이디로 친구 찾기 · 추가 · 삭제, 이름 검색, 프로필 보기 |
@@ -50,10 +73,13 @@ eleven.me.kr 의 메신저 웹 앱. 지금은 **프로필 + 1:1 메시지**만 �
 | 파일 | 내용 |
 |---|---|
 | `index.html` | 화면 틀 |
-| `assets/app.js` | 앱 동작 전부 |
+| `assets/app.js` | 앱 동작 전부 (문제 · 랭킹 · 채팅 · 프로필) |
 | `assets/app.css` | 꾸밈 |
 | `config.js` | 앱 이름, Supabase 연결 정보 |
-| `supabase/schema.sql` | 데이터베이스 · 보안 규칙 · 실시간 · 사진 저장소 (사이트에는 안 올라감) |
+| `supabase/schema.sql` | 프로필 · 친구 · 메시지 · 보안 규칙 · 실시간 · 사진 저장소 |
+| `supabase/prompt.sql` | 문제 · 테스트 · 제출 · 랭킹 (숨은 테스트는 채점 함수만 읽음) |
+| `supabase/problems.sql` | 문제 내용 (`build_problems.py` 로 만듦) |
+| `supabase/functions/grade/index.ts` | 채점 함수 (Edge Function): 프롬프트를 Claude Haiku 5.5 로 실행 → 채점 → 기록 |
 | `assets/vendor/supabase.js` | Supabase 연결 도구 (supabase-js 2.119.0, MIT) |
 
 ## 알아둘 점 (무료 요금제)

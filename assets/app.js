@@ -1,10 +1,11 @@
-// Eleven Talk : 프로필 + 1:1 메시지
-// 서버는 Supabase (로그인 · 데이터베이스 · 실시간 · 사진 저장). 설정은 config.js, 데이터베이스는 supabase/schema.sql
+// Eleven Prompt : AI 활용(프롬프트) 문제 풀이 + 랭킹, 그리고 프로필 · 1:1 메시지
+// 서버는 Supabase (로그인 · 데이터베이스 · 실시간 · 사진 저장 · 채점 함수 grade). 설정은 config.js
+// 데이터베이스: supabase/schema.sql(프로필·메시지) → supabase/prompt.sql(문제·제출·랭킹) → supabase/problems.sql(문제 내용)
 (() => {
   'use strict';
 
   const cfg = window.ELEVEN_CONFIG || {};
-  const APP = cfg.appName || 'Eleven Talk';
+  const APP = cfg.appName || 'Eleven Prompt';
   const $app = document.getElementById('app');
   const finePointer = matchMedia('(pointer: fine)').matches;
   const wide = () => matchMedia('(min-width: 860px)').matches;
@@ -67,13 +68,16 @@
     edit: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>',
     self: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h16v12H8l-4 4z"/><path d="M8 9h8M8 12h5"/></svg>',
     unfriend: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="10" cy="8" r="4"/><path d="M3 21c0-3.9 3.1-7 7-7 1.6 0 3 .5 4.2 1.4M16 17h6"/></svg>',
+    problems: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3" width="16" height="18" rx="3"/><path d="M8 8h8M8 12h8M8 16h5"/></svg>',
+    rank: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M7 6H4a3 3 0 0 0 3 4M17 6h3a3 3 0 0 1-3 4"/></svg>',
     search: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>'
   };
 
   // ---------- 상태 ----------
   let sb = null, me = null, channel = null;
   const S = {
-    tab: 'friends', filter: '',
+    tab: 'problems', filter: '',
+    problems: [], progress: new Map(), stats: new Map(), board: [], prob: null, running: false,
     friends: [], friendIds: new Set(),
     rooms: [], profiles: new Map(),
     room: null,          // { id, other, self }
@@ -121,7 +125,7 @@
   function cleanup() {
     if (channel && sb) sb.removeChannel(channel);
     channel = null; me = null;
-    Object.assign(S, { tab: 'friends', filter: '', friends: [], friendIds: new Set(), rooms: [], profiles: new Map(), room: null, msgs: [] });
+    Object.assign(S, { tab: 'problems', filter: '', friends: [], friendIds: new Set(), rooms: [], profiles: new Map(), room: null, msgs: [], problems: [], progress: new Map(), stats: new Map(), board: [], boardLoaded: false, prob: null });
     document.title = APP;
   }
 
@@ -146,7 +150,7 @@
   function renderAuth(mode, notice) {
     const signup = mode === 'signup';
     $app.innerHTML = `<div class="center-page"><form class="card" id="authForm" novalidate>
-      <div class="brand"><img src="assets/logo.svg" alt=""><h1>${esc(APP)}</h1><p>친구와 가볍게 대화해요</p></div>
+      <div class="brand"><img src="assets/logo.svg" alt=""><h1>${esc(APP)}</h1><p>AI를 얼마나 잘 쓰는지, 문제로 증명해요</p></div>
       <div class="seg" role="tablist">
         <button type="button" role="tab" aria-selected="${!signup}" data-mode="login">로그인</button>
         <button type="button" role="tab" aria-selected="${signup}" data-mode="signup">회원가입</button>
@@ -239,7 +243,8 @@
     $app.innerHTML = `<div class="shell">
       <nav class="tabbar" aria-label="메뉴">
         <div class="logo"><img src="assets/logo.svg" alt="${esc(APP)}"></div>
-        <button type="button" data-tab="friends">${ICON.friends}<span>친구</span></button>
+        <button type="button" data-tab="problems">${ICON.problems}<span>문제</span></button>
+        <button type="button" data-tab="rank">${ICON.rank}<span>랭킹</span></button>
         <button type="button" data-tab="chats">${ICON.chats}<span>채팅</span><span class="badge" id="tabBadge" hidden></span></button>
         <button type="button" data-tab="more">${ICON.more}<span>더보기</span></button>
       </nav>
@@ -248,7 +253,7 @@
     </div>`;
     renderRoomEmpty();
     route();
-    Promise.all([loadFriends(), loadRooms()]).then(() => renderSide());
+    Promise.all([loadFriends(), loadRooms(), loadProblems()]).then(() => renderSide());
     subscribe();
   }
 
@@ -257,8 +262,10 @@
     const h = location.hash;
     const m = h.match(/^#\/room\/([0-9a-f-]{36})$/);
     if (m) { if (!S.room || S.room.id !== m[1]) openRoom(m[1]); return; }
-    const tab = (h.match(/^#\/(friends|chats|more)$/) || [])[1];
-    if (S.room && !wide()) closeRoom(true);
+    const pm = h.match(/^#\/p\/([a-z0-9-]{2,40})$/);
+    if (pm) { if (!S.prob || S.prob.id !== pm[1]) openProblem(pm[1]); return; }
+    const tab = (h.match(/^#\/(problems|rank|friends|chats|more)$/) || [])[1];
+    if ((S.room || S.prob) && !wide()) closeRoom(true);
     if (tab) S.tab = tab;
     renderSide();
   }
@@ -297,6 +304,8 @@
     document.querySelectorAll('.tabbar [data-tab]').forEach(b => { if (b.dataset.tab === S.tab) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
     const top = $('#top'), list = $('#list');
     const q = S.filter.toLowerCase();
+    if (S.tab === 'problems') return renderProblemList(top, list);
+    if (S.tab === 'rank') return renderRank(top, list);
     if (S.tab === 'friends') {
       top.innerHTML = `<h2>친구</h2><button class="icon-btn" data-act="add-friend" aria-label="친구 추가" title="친구 추가">${ICON.addFriend}</button>`;
       const fs = S.friends.filter(f => !q || f.name.toLowerCase().includes(q) || f.handle.includes(q));
@@ -308,7 +317,7 @@
       const f = $('#filter');
       f.oninput = () => { S.filter = f.value; const pos = f.selectionStart; renderSide(); const nf = $('#filter'); nf.focus(); nf.setSelectionRange(pos, pos); };
     } else if (S.tab === 'chats') {
-      top.innerHTML = `<h2>채팅</h2><button class="icon-btn" data-act="new-chat" aria-label="새 채팅" title="새 채팅">${ICON.compose}</button>`;
+      top.innerHTML = `<h2>채팅</h2><button class="icon-btn" data-act="go-friends" aria-label="친구 목록" title="친구 목록">${ICON.friends}</button><button class="icon-btn" data-act="new-chat" aria-label="새 채팅" title="새 채팅">${ICON.compose}</button>`;
       list.innerHTML = S.rooms.length ? S.rooms.map(r => {
         const p = S.profiles.get(r.other_id) || { id: r.other_id, name: r.other_name, avatar_url: r.other_avatar };
         const self = r.other_id === me.id;
@@ -318,16 +327,19 @@
       }).join('') : `<div class="empty"><b>💬</b>아직 대화가 없어요.<br>친구 프로필에서 1:1 채팅을 시작해 보세요.<br><br><button class="btn primary" data-act="new-chat">새 채팅</button></div>`;
     } else {
       top.innerHTML = '<h2>더보기</h2>';
+      if (!S.boardLoaded) loadBoard().then(() => { if (S.tab === 'more') renderSide(); });
       list.innerHTML = `<button class="row me-row" data-act="profile" data-id="${me.id}">${avatar(me, 'lg')}<span class="txt"><span class="nm">${esc(me.name)}</span><span class="sub">@${esc(me.handle)}</span></span></button>
+        ${statCard()}
         <div class="sec">내 계정</div>
         <button class="row" data-act="edit-profile"><span class="av sm" style="--c:var(--accent)">${ICON.edit}</span><span class="txt"><span class="nm">프로필 편집</span><span class="sub">사진 · 이름 · 상태 메시지</span></span></button>
+        <button class="row" data-act="go-friends"><span class="av sm" style="--c:#4b7bd6">${ICON.friends}</span><span class="txt"><span class="nm">친구 목록</span><span class="sub">친구 ${S.friends.length}명 · 아이디로 추가</span></span></button>
         <button class="row" data-act="self-chat"><span class="av sm" style="--c:#2f9e6a">${ICON.self}</span><span class="txt"><span class="nm">나와의 채팅</span><span class="sub">메모처럼 나에게 보내기</span></span></button>
         <button class="row" data-act="copy-id"><span class="av sm" style="--c:#e0973a">@</span><span class="txt"><span class="nm">내 아이디 복사</span><span class="sub">@${esc(me.handle)} · 친구에게 알려 주세요</span></span></button>
         <div class="sec">다른 서비스</div>
         <a class="row" href="${NOTE_URL}" target="_blank" rel="noopener"><span class="av sm" style="--c:#4b7bd6">📖</span><span class="txt"><span class="nm">자동화 노트 ↗</span><span class="sub">구절·용어를 쓰면 뜻이 자동으로 들어가는 노트</span></span></a>
         <div class="sec">앱</div>
         <button class="row" data-act="logout"><span class="av sm" style="--c:#8a8299">↩</span><span class="txt"><span class="nm">로그아웃</span></span></button>
-        <p class="empty" style="padding:24px;font-size:.82rem">${esc(APP)} · 프로필과 1:1 메시지</p>`;
+        <p class="empty" style="padding:24px;font-size:.82rem">${esc(APP)} · AI 활용 능력 문제 풀이 · 채점 AI: Claude Haiku 5.5</p>`;
     }
   }
 
@@ -343,15 +355,16 @@
   // =====================================================
   function renderRoomEmpty() {
     const r = $('#room'); if (!r) return;
-    r.classList.remove('open');
-    r.innerHTML = `<div class="room-empty"><div><img src="assets/logo.svg" alt=""><p>대화를 고르거나 새로 시작해 보세요</p></div></div>`;
+    r.classList.remove('open', 'pane-problem');
+    r.innerHTML = `<div class="room-empty"><div><img src="assets/logo.svg" alt=""><p>${S.tab === 'chats' || S.tab === 'friends' ? '대화를 고르거나 새로 시작해 보세요' : '왼쪽에서 문제를 골라 보세요'}</p></div></div>`;
   }
 
   async function openRoom(id) {
+    S.prob = null;
     S.room = { id, other: null, self: false };
     S.msgs = []; S.hasMore = false; S.otherRead = null; S.myRead = null;
     const r = $('#room');
-    r.classList.add('open');
+    r.classList.remove('pane-problem'); r.classList.add('open');
     r.innerHTML = `<div class="room-top">
         <button class="icon-btn back" data-act="close-room" aria-label="뒤로">${ICON.back}</button>
         <button class="who" data-act="room-profile" id="roomWho"><span class="av sm"></span><span><b>불러오는 중…</b></span></button>
@@ -384,9 +397,9 @@
   }
 
   function closeRoom(fromRoute) {
-    S.room = null; S.msgs = [];
+    S.room = null; S.msgs = []; S.prob = null;
     renderRoomEmpty();
-    if (!fromRoute && /^#\/room\//.test(location.hash)) {
+    if (!fromRoute && /^#\/(room|p)\//.test(location.hash)) {
       // 앱 안에서 들어온 방이면 뒤로가기, 주소로 바로 들어온 방이면 목록 주소로 바꾸기
       if (navigated) history.back(); else history.replaceState(null, '', '#/' + S.tab);
     }
@@ -546,7 +559,7 @@
     const f = w.querySelector('input, button.btn'); f && setTimeout(() => f.focus(), 40);
   }
   function closeSheet() { const w = $('.sheet-wrap'); if (w) w.remove(); }
-  addEventListener('keydown', e => { if (e.key === 'Escape') { if ($('.sheet-wrap')) closeSheet(); else if (S.room && !wide()) closeRoom(); } });
+  addEventListener('keydown', e => { if (e.key === 'Escape') { if ($('.sheet-wrap')) closeSheet(); else if ((S.room || S.prob) && !wide()) closeRoom(); } });
   const head = title => `<div class="sheet-head"><h3>${esc(title)}</h3><button class="icon-btn" data-act="close-sheet" aria-label="닫기">${ICON.close}</button></div>`;
 
   async function showProfile(id) {
@@ -644,14 +657,214 @@
     go('#/room/' + data);
   }
 
+
+  // =====================================================
+  //  문제 (AI 활용 능력 시험)
+  // =====================================================
+  const LEVEL = ['', '입문', '보통', '어려움'];
+  async function loadProblems() {
+    const [pr, pg, st] = await Promise.all([
+      sb.from('problems').select('id,seq,title,category,difficulty,summary,max_prompt_chars').order('seq'),
+      sb.rpc('my_progress'), sb.rpc('problem_stats')
+    ]);
+    if (pr.error) { toast(errText(pr.error) + ' (supabase/prompt.sql 을 실행했는지 확인해 주세요)'); return; }
+    S.problems = pr.data || [];
+    S.progress = new Map((pg.data || []).map(r => [r.problem_id, r]));
+    S.stats = new Map((st.data || []).map(r => [r.problem_id, r]));
+  }
+  async function loadBoard() {
+    const { data, error } = await sb.rpc('leaderboard', { lim: 100 });
+    S.boardLoaded = true; // 실패해도 다시 부르며 맴돌지 않게
+    if (error) { toast(errText(error)); return; }
+    S.board = data || [];
+  }
+  function myTotals() {
+    let solved = 0, total = 0;
+    S.progress.forEach(r => { total += r.best_score; if (r.solved) solved++; });
+    return { solved, total, count: S.problems.length };
+  }
+  function statCard() {
+    const t = myTotals();
+    const rank = S.board.findIndex(r => r.user_id === me.id);
+    return `<div class="stat-card"><div><b>${t.solved}</b><span>푼 문제 / ${t.count}</span></div><div><b>${t.total}</b><span>총점</span></div><div><b>${rank >= 0 ? rank + 1 + '위' : '-'}</b><span>랭킹</span></div></div>`;
+  }
+
+  function renderProblemList(top, list) {
+    const t = myTotals();
+    top.innerHTML = `<h2>문제</h2><span class="chip">${t.solved}/${t.count} 해결 · ${t.total}점</span>`;
+    if (!S.problems.length) { list.innerHTML = '<div class="empty"><b>📝</b>문제를 불러오는 중이에요…</div>'; return; }
+    const cats = [...new Set(S.problems.map(p => p.category))];
+    list.innerHTML = `<div class="intro">프롬프트를 써서 <b>AI(Claude Haiku 5.5)</b>가 업무를 정확히 해내게 만들어 보세요. 숨은 테스트를 모두 통과하면 100점!</div>` +
+      cats.map(c => `<div class="sec">${esc(c)}</div>` + S.problems.filter(p => p.category === c).map(p => {
+        const g = S.progress.get(p.id), st = S.stats.get(p.id);
+        const badge = g ? (g.solved ? '<span class="score ok">✓ 100</span>' : `<span class="score">${g.best_score}</span>`) : '';
+        return `<button class="row prow${S.prob && S.prob.id === p.id ? ' on' : ''}" data-act="problem" data-id="${p.id}">
+          <span class="pnum lv${p.difficulty}">${p.seq}</span>
+          <span class="txt"><span class="nm">${esc(p.title)}</span><span class="sub">${esc(p.summary)}</span>
+            <span class="pmeta"><span class="lvl lv${p.difficulty}">${LEVEL[p.difficulty]}</span>${st ? `해결 ${st.solvers}명 · 도전 ${st.challengers}명` : '아직 아무도 안 풀었어요'}</span></span>
+          <span class="meta">${badge}</span></button>`;
+      }).join('')).join('');
+  }
+
+  function renderRank(top, list) {
+    top.innerHTML = '<h2>랭킹</h2><button class="icon-btn" data-act="refresh-rank" aria-label="새로고침" title="새로고침">↻</button>';
+    if (!S.boardLoaded) { list.innerHTML = '<div class="empty">랭킹을 불러오는 중…</div>'; loadBoard().then(() => { if (S.tab === 'rank') renderSide(); }); return; }
+    if (!S.board.length) { list.innerHTML = statCard() + '<div class="empty"><b>🏆</b>아직 랭킹이 없어요.<br>첫 번째로 문제를 풀어 1위에 올라 보세요!</div>'; return; }
+    const medal = i => ['🥇', '🥈', '🥉'][i] || `<span class="rnum">${i + 1}</span>`;
+    list.innerHTML = statCard() + '<div class="sec">총점 순위 · 문제별 최고 점수의 합</div>' + S.board.map((r, i) => `
+      <button class="row${r.user_id === me.id ? ' on' : ''}" data-act="profile" data-id="${r.user_id}"><span class="medal">${medal(i)}</span>${avatar({ id: r.user_id, name: r.name, avatar_url: r.avatar_url })}
+        <span class="txt"><span class="nm">${esc(r.name)}${r.user_id === me.id ? ' <small>(나)</small>' : ''}</span><span class="sub">@${esc(r.handle)} · 해결 ${r.solved}문제</span></span>
+        <span class="meta"><b class="pts">${r.total_score}</b><span>점</span></span></button>`).join('');
+  }
+
+  // 문제 본문용 간단한 마크다운 (먼저 모두 esc 해서 안전하게)
+  function md(text) {
+    const inline = t => esc(t).replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>').replace(/`([^`]+)`/g, '<code>$1</code>');
+    let html = '', inList = false;
+    for (const raw of String(text || '').split('\n')) {
+      const line = raw.trimEnd(); let m;
+      if ((m = line.match(/^\s*[-*] (.*)$/))) { if (!inList) { html += '<ul>'; inList = true; } html += `<li>${inline(m[1])}</li>`; continue; }
+      if (inList) { html += '</ul>'; inList = false; }
+      if ((m = line.match(/^(#{1,3}) (.*)$/))) html += `<h4>${inline(m[2])}</h4>`;
+      else if (line.trim()) html += `<p>${inline(line)}</p>`;
+    }
+    return html + (inList ? '</ul>' : '');
+  }
+
+  const draftKey = id => 'ep-draft-' + (me ? me.id : '') + '-' + id;
+  async function openProblem(id) {
+    S.room = null; S.msgs = [];
+    S.prob = { id, data: null, sample: null, subs: [] };
+    const r = $('#room');
+    r.classList.add('open', 'pane-problem');
+    r.innerHTML = `<div class="room-top"><button class="icon-btn back" data-act="close-room" aria-label="뒤로">${ICON.back}</button><div class="ptitle"><b>불러오는 중…</b></div></div><div class="pv" id="pv"></div>`;
+    if (location.hash !== '#/p/' + id) { history.pushState(null, '', '#/p/' + id); navigated = true; }
+    if (S.tab !== 'problems' && !wide()) S.tab = 'problems';
+    renderSide();
+    const [pr, ts, subs] = await Promise.all([
+      sb.from('problems').select('*').eq('id', id).maybeSingle(),
+      sb.from('problem_tests').select('idx,input,expected').eq('problem_id', id).eq('is_sample', true).order('idx').limit(1),
+      sb.from('submissions').select('id,kind,score,passed,total,created_at,prompt').eq('problem_id', id).eq('user_id', me.id).order('id', { ascending: false }).limit(20)
+    ]);
+    if (!S.prob || S.prob.id !== id) return;
+    if (pr.error || !pr.data) { toast(pr.error ? errText(pr.error) : '없는 문제예요'); return closeRoom(); }
+    const p = S.prob.data = pr.data, sample = S.prob.sample = (ts.data || [])[0];
+    S.prob.subs = subs.data || [];
+    const g = S.progress.get(id);
+    r.querySelector('.ptitle').innerHTML = `<b>${p.seq}. ${esc(p.title)}</b><small><span class="lvl lv${p.difficulty}">${LEVEL[p.difficulty]}</span> ${esc(p.category)}${g ? ` · 내 최고 ${g.best_score}점` : ''}</small>`;
+    let draft = ''; try { draft = localStorage.getItem(draftKey(id)) || ''; } catch (_) {}
+    if (!draft && S.prob.subs[0]) draft = S.prob.subs[0].prompt;
+    $('#pv').innerHTML = `
+      <article class="statement">${md(p.statement)}</article>
+      ${sample ? `<section class="ex"><h4>예시 입력 <small>({{input}} 자리에 들어가요)</small></h4><pre>${esc(sample.input)}</pre>
+        ${sample.expected ? `<h4>이렇게 나오면 좋아요</h4><pre class="good">${esc(sample.expected)}</pre>` : ''}</section>` : ''}
+      <section class="editor">
+        <div class="ed-head"><label for="ptext">내 프롬프트</label><span class="cnt" id="pcnt"></span></div>
+        <textarea id="ptext" spellcheck="false" placeholder="예) 너는 ○○ 담당자야. 아래 글을 읽고 …&#10;&#10;[입력]&#10;{{input}}">${esc(draft)}</textarea>
+        <div class="ed-tools"><button class="btn sm" data-act="insert-input">{{input}} 넣기</button><button class="btn sm" data-act="reset-draft">지우기</button><span class="hint">프롬프트는 이 기기에 자동 저장돼요</span></div>
+        <div class="ed-actions"><button class="btn" data-act="run" id="runBtn">▶ 예시 실행</button><button class="btn primary" data-act="submit" id="subBtn">제출하고 채점</button></div>
+        <p class="usage" id="usage"></p>
+      </section>
+      <section id="result" aria-live="polite"></section>
+      <section class="hist"><h4>내 제출 기록</h4><div id="hist"></div></section>`;
+    const ta = $('#ptext'), cnt = $('#pcnt');
+    const upd = () => {
+      const n = [...ta.value].length; cnt.textContent = `${n} / ${p.max_prompt_chars}자`; cnt.classList.toggle('over', n > p.max_prompt_chars);
+      try { localStorage.setItem(draftKey(id), ta.value); } catch (_) {}
+      ta.style.height = 'auto'; ta.style.height = Math.max(160, Math.min(ta.scrollHeight, 520)) + 'px';
+    };
+    ta.addEventListener('input', upd); upd();
+    renderHistory(); showUsage();
+  }
+
+  function insertInput() {
+    const ta = $('#ptext'); if (!ta) return;
+    ta.setRangeText('{{input}}', ta.selectionStart, ta.selectionEnd, 'end'); ta.focus(); ta.dispatchEvent(new Event('input'));
+  }
+  async function showUsage() {
+    const { data } = await sb.rpc('my_usage_today');
+    const u = (data || [])[0]; const el = $('#usage');
+    if (u && el) el.textContent = `오늘 예시 실행 ${u.runs}번 · 제출 ${u.submits}번 했어요`;
+  }
+  function renderHistory() {
+    const el = $('#hist'); if (!el || !S.prob) return;
+    const subs = S.prob.subs;
+    el.innerHTML = subs.length ? subs.map(s => `<div class="hrow"><span class="htag ${s.kind}">${s.kind === 'submit' ? '제출' : '실행'}</span>
+      <b class="${s.score === 100 ? 'ok' : ''}">${s.kind === 'submit' ? s.score + '점' : (s.passed === s.total ? '통과' : '실패')}</b><span class="dim">${s.passed}/${s.total} · ${listTime(s.created_at)}</span>
+      <button class="btn sm" data-act="load-sub" data-id="${s.id}">불러오기</button></div>`).join('') : '<p class="dim">아직 기록이 없어요</p>';
+  }
+  function loadSubmission(id) {
+    const s = S.prob && S.prob.subs.find(x => String(x.id) === String(id)); const ta = $('#ptext');
+    if (!s || !ta) return;
+    if (ta.value && ta.value !== s.prompt && !confirm('지금 쓴 프롬프트 대신 이 기록의 프롬프트를 불러올까요?')) return;
+    ta.value = s.prompt; ta.dispatchEvent(new Event('input')); ta.focus(); toast('프롬프트를 불러왔어요');
+  }
+
+  async function runPrompt(mode) {
+    if (!S.prob || !S.prob.data || S.running) return;
+    const p = S.prob.data, ta = $('#ptext'), prompt = ta.value;
+    if (!prompt.trim()) { toast('프롬프트를 먼저 적어 주세요'); return ta.focus(); }
+    if ([...prompt].length > p.max_prompt_chars) return toast(`프롬프트는 ${p.max_prompt_chars}자까지예요`);
+    if (!prompt.includes('{{input}}') && !confirm('프롬프트에 {{input}} 자리가 없어요. 입력을 맨 끝에 붙여서 실행할까요?')) return;
+    if (mode === 'submit' && !confirm('제출하면 숨은 테스트까지 채점하고 기록이 남아요. 제출할까요?')) return;
+    S.running = true;
+    const res = $('#result'), btns = [$('#runBtn'), $('#subBtn')];
+    btns.forEach(b => b.disabled = true);
+    res.innerHTML = `<div class="running"><span class="dots"><i></i><i></i><i></i></span>${mode === 'submit' ? '숨은 테스트까지 AI가 실행하고 채점하는 중…' : 'AI가 예시를 실행하는 중…'}</div>`;
+    res.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    try {
+      const { data, error } = await sb.functions.invoke('grade', { body: { problem_id: p.id, prompt, mode } });
+      if (error) {
+        let msg = errText(error);
+        try { const j = await error.context.json(); if (j && j.error) msg = j.error; } catch (_) {}
+        if (/Failed to send|fetch/i.test(msg)) msg = '채점 서버에 연결하지 못했어요 (Edge Function grade 를 배포했는지 확인해 주세요)';
+        res.innerHTML = `<div class="msg-box bad">${esc(msg)}</div>`;
+        return;
+      }
+      renderResult(data);
+      S.prob.subs.unshift({ id: data.submission_id, kind: data.kind, score: data.score, passed: data.passed, total: data.total, created_at: data.created_at, prompt });
+      renderHistory(); showUsage();
+      if (data.kind === 'submit') {
+        const prev = S.progress.get(p.id);
+        if (!prev || data.score > prev.best_score) S.progress.set(p.id, { problem_id: p.id, best_score: data.score, solved: data.score === 100, submits: (prev ? prev.submits : 0) + 1 });
+        sb.rpc('problem_stats').then(({ data: st }) => { if (st) S.stats = new Map(st.map(r => [r.problem_id, r])); renderSide(); });
+        S.boardLoaded = false; renderSide();
+        if (data.score === 100) toast('🎉 만점! 모든 테스트를 통과했어요');
+      }
+    } finally {
+      S.running = false; btns.forEach(b => { if (b) b.disabled = false; });
+    }
+  }
+
+  function renderResult(d) {
+    const res = $('#result'); if (!res) return;
+    const head = d.kind === 'submit'
+      ? `<div class="score-big${d.score === 100 ? ' ok' : ''}"><b>${d.score}</b><span>점</span><small>${d.passed} / ${d.total} 테스트 통과</small></div>`
+      : `<div class="score-big run${d.passed === d.total ? ' ok' : ''}"><b>${d.passed === d.total ? '통과' : '실패'}</b><small>예시 테스트 결과예요 · 제출하면 숨은 테스트까지 채점해요</small></div>`;
+    res.innerHTML = head + d.results.map(r => `
+      <div class="tcase ${r.pass ? 'pass' : 'fail'}">
+        <div class="tc-head"><span>${r.pass ? '✅' : '❌'}</span><b>${r.sample ? '예시 테스트' : '숨은 테스트 ' + r.idx}</b></div>
+        ${r.reasons && r.reasons.length ? `<ul class="why">${r.reasons.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}
+        ${r.sample && r.output !== undefined ? `<details${r.pass ? '' : ' open'}><summary>AI 출력 보기</summary><pre>${esc(r.output)}</pre></details>` : ''}
+      </div>`).join('') + `<p class="dim tok">사용한 토큰: 입력 ${d.tokens.input.toLocaleString()} · 출력 ${d.tokens.output.toLocaleString()}${typeof d.left === 'number' ? ` · 오늘 남은 ${d.kind === 'submit' ? '제출' : '실행'} ${Math.max(0, d.left)}번` : ''}</p>`;
+  }
+
   // ---------- 버튼 누르기 (한 곳에서 처리) ----------
   document.addEventListener('click', async e => {
     const tab = e.target.closest('.tabbar [data-tab]');
-    if (tab) { S.filter = ''; if (S.room && !wide()) closeRoom(true); go('#/' + tab.dataset.tab); return; }
+    if (tab) { S.filter = ''; if ((S.room || S.prob) && !wide()) closeRoom(true); go('#/' + tab.dataset.tab); return; }
     const a = e.target.closest('[data-act]'); if (!a || !me) return;
     const id = a.dataset.id;
     switch (a.dataset.act) {
       case 'profile': showProfile(id); break;
+      case 'problem': go('#/p/' + id); break;
+      case 'go-friends': go('#/friends'); break;
+      case 'refresh-rank': S.boardLoaded = false; renderSide(); break;
+      case 'run': runPrompt('run'); break;
+      case 'submit': runPrompt('submit'); break;
+      case 'insert-input': insertInput(); break;
+      case 'load-sub': loadSubmission(id); break;
+      case 'reset-draft': { const t = $('#ptext'); if (t && (!t.value || confirm('지금 쓴 프롬프트를 지울까요?'))) { t.value = ''; t.dispatchEvent(new Event('input')); } break; }
       case 'room': go('#/room/' + id); break;
       case 'close-room': closeRoom(); break;
       case 'room-profile': if (S.room && S.room.other) showProfile(S.room.other.id); break;
