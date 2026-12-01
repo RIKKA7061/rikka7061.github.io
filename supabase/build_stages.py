@@ -337,6 +337,77 @@ S(id="w1-factcheck", seq=8, title="AI 보고서의 거짓말을 찾아라", clie
   par=6)
 
 
+# ---------------------------------------------------------------- 이야기 · 선배 힌트
+# 문제 설명(brief)은 짧게. 자세한 조건은 '선배에게 물어보기'로 하나씩 알게 한다.
+# story: 상사가 일을 맡기는 대화 [(누가, 말)], hints: 선배가 알려 주는 순서대로
+ME = "나"
+STORY = {
+  "w1-mail": dict(
+    story=[("고객센터 박 팀장", "김인턴! 메일함이 터지기 직전이야. 들어온 메일 좀 AI로 분류해 줘. 결과는 우리 프로그램이 자동으로 읽어 갈 거야."),
+           (ME, "네, 알겠습니다!")],
+    brief="들어온 메일을 AI가 분류하게 하세요.",
+    hints=["분류는 **긴급 · 일반 · 스팸** 세 가지예요. 그리고 프로그램이 읽으니까 대답은 **낱말 하나**여야 해요.",
+           "그 메일 제목 좀 봐요. **'[긴급]'**이라고 써 있죠? 광고인데도요. AI가 속지 않게 미리 알려 줘야 해요.",
+           "필요한 건 📄 문서, 분류하라는 할 일, 낱말 하나만이라는 형식, 그리고 함정 조건. 역할은 없어도 돼요."]),
+  "w1-polite": dict(
+    story=[("영업팀 최 팀장", "김인턴, 한빛상사에 납품이 늦어진다고 메일 좀 보내 줘. 내 메모 줄게. 거래처니까 실수하면 큰일 난다!"),
+           (ME, "네, 바로 하겠습니다!")],
+    brief="팀장님 메모를 거래처에 보낼 메일로 바꾸세요.",
+    hints=["우리 회사 메일은 **'안녕하세요'로 시작해서 '감사합니다.'로 끝내는** 게 규칙이에요. 물론 반말은 절대 안 되고요.",
+           "AI가 가끔 **날짜나 이름을 슬쩍 바꿔요.** 그대로 두라고 꼭 말해 줘요.",
+           "메일 프로그램에 바로 붙여 넣을 거라 **'제목:' 줄은 빼고 본문만** 받아야 해요."]),
+  "w1-table": dict(
+    story=[("기획팀 이 대리", "인턴님~ 오늘 회의 안건 정리 좀 부탁해요. 단톡방에 바로 붙여 넣을 거예요!"),
+           (ME, "네, 맡겨 주세요!")],
+    brief="회의 안건을 참석자에게 공유할 시간표로 만드세요.",
+    hints=["시간표는 **표**가 제일 보기 좋아요. 칸은 시간, 안건, 발표자.",
+           "메모는 순서가 뒤죽박죽이에요. **시간순**으로 세우고, 시간은 **14:00처럼 24시간**으로 통일해요.",
+           "바로 붙여 넣을 거라 **표 말고 다른 말**(인사말 같은)이 붙으면 안 돼요."]),
+  "w1-actions": dict(
+    story=[("PM 정 과장", "김인턴, 아까 회의록 있지? 거기서 할 일만 뽑아서 업무 툴에 넣어 줘."),
+           (ME, "네! 바로 정리하겠습니다.")],
+    brief="회의록에서 할 일을 뽑아 업무 툴에 넣을 데이터로 만드세요.",
+    hints=["업무 툴은 **JSON 배열**만 읽어요. 칸은 담당자, 할일, 기한.",
+           "**이미 끝난 일은 빼야** 해요. 기한은 **MM/DD**, 안 정해졌으면 **'미정'**.",
+           "'다음 주 금요일' 같은 말이 함정이에요. **회의 날짜(12월 1일 월요일) 기준**으로 날짜를 계산하라고 해 줘요."]),
+  "w1-summary": dict(
+    story=[("본부장님 비서", "인턴님, 본부장님이 이 보고서 요약해서 올리래요. 참고로 본부장님은 긴 글은 안 읽으세요…"),
+           (ME, "네, 알겠습니다.")],
+    brief="보고서를 본부장님께 올릴 요약으로 만드세요.",
+    hints=["본부장님은 **딱 세 줄**을 좋아하세요. 줄마다 **'- '**로 시작하고요.",
+           "한 줄이 길면 안 읽으세요. **45자 안**으로 끊어 주세요.",
+           "숫자가 없으면 '그래서 얼마나?'라고 되물으세요. **핵심 숫자는 꼭** 넣어야 해요."]),
+  "w1-quote": dict(
+    story=[("회계팀 한 주임", "인턴님, 이 견적서 회계 시스템에 좀 넣어 주실래요? 손으로 옮기다 틀리면 결산 때 난리 나요."),
+           (ME, "네, 정확하게 넣겠습니다!")],
+    brief="견적서 내용을 회계 시스템에 넣을 데이터로 만드세요.",
+    hints=["시스템은 **JSON**만 받아요. 칸은 업체명, 총액, 납기, 담당자.",
+           "총액은 **부가세 10%를 포함**해야 해요. '부가세 별도'면 더해야 하고, **숫자만** 써야 해요.",
+           "업체명은 견적을 **보낸** 회사예요. 받은 회사랑 헷갈리지 마요. 납기는 **YYYY-MM-DD**."]),
+  "w1-reply": dict(
+    story=[("부장님", "이봐 김인턴, 자네한테 맡길 일이 있어."),
+           (ME, "네, 부장님!"),
+           ("부장님", "고객 불만 대응팀 인원이 모자라서 말이야. 오늘 잠깐 대타 좀 뛰어 줘. 배송 늦었다고 화난 고객이 있거든. 답장 좀 써 주게."),
+           (ME, "네, 알겠습니다!")],
+    brief="화난 고객에게 보낼 답장을 쓰세요.",
+    hints=["우리 회사엔 **보상 기준**이 있어요. 지연 1~2일 3,000원, 3일 이상 5,000원, 파손은 교환 + 3,000원. **AI는 이걸 모르니까** 꼭 자료로 줘야 해요.",
+           "고객 이름에 **'님'**을 붙이고, **사과 → 보상 안내 → 재발 방지** 순서로 써요.",
+           "화난 분께는 짧게, **300자 안**으로요. '규정상 어쩔 수 없다'는 절대 금지!"]),
+  "w1-factcheck": dict(
+    story=[("전략팀 서 팀장", "김인턴, 다른 팀이 AI로 쓴 보고서인데 숫자가 좀 수상해. 원본이랑 비교해서 틀린 문장 좀 찾아 줘."),
+           (ME, "네, 꼼꼼히 확인하겠습니다!")],
+    brief="AI가 쓴 보고서 초안에서 틀린 문장을 찾으세요.",
+    hints=["결과는 **{\"틀린문장\": [번호]}** JSON 으로 주면 돼요.",
+           "숫자만 보지 말고 **'늘었다/줄었다'**도 원본과 맞는지 봐야 해요.",
+           "**반올림 차이**(1,980명 → 약 2천 명)는 맞는 걸로 쳐요. 안 그러면 AI가 너무 깐깐하게 굴어요."]),
+}
+for st in STAGES:
+    extra = STORY[st["id"]]
+    st["brief"] = extra["brief"]
+    st["story"] = [{"who": w, "text": t} for w, t in extra["story"]]
+    st["hints"] = extra["hints"]
+
+
 def q(s):
     return "null" if s is None else "'" + str(s).replace("'", "''") + "'"
 
@@ -351,13 +422,14 @@ def build():
                     assert b in ids, f"{s['id']}: 결과 {o['id']} 의 블록 {b} 가 팔레트에 없어요"
         assert s["outcomes"][-1]["success"], f"{s['id']}: 마지막 결과는 성공이어야 해요"
         out.append(
-            "insert into public.game_stages (id, world, world_name, seq, title, client, brief, doc_title, doc, palette, outcomes, par, published) values ("
+            "insert into public.game_stages (id, world, world_name, seq, title, client, brief, doc_title, doc, palette, outcomes, par, published, story, hints) values ("
             + ", ".join([q(s["id"]), "1", q("업무 문서 마을"), str(s["seq"]), q(s["title"]), q(s["client"]), q(s["brief"]),
                          q(s["doc_title"]), q(s["doc"]), q(json.dumps(s["palette"], ensure_ascii=False)) + "::jsonb",
-                         q(json.dumps(s["outcomes"], ensure_ascii=False)) + "::jsonb", str(s["par"]), "true"])
+                         q(json.dumps(s["outcomes"], ensure_ascii=False)) + "::jsonb", str(s["par"]), "true",
+                         q(json.dumps(s["story"], ensure_ascii=False)) + "::jsonb", q(json.dumps(s["hints"], ensure_ascii=False)) + "::jsonb"])
             + ") on conflict (id) do update set world = excluded.world, world_name = excluded.world_name, seq = excluded.seq, "
               "title = excluded.title, client = excluded.client, brief = excluded.brief, doc_title = excluded.doc_title, doc = excluded.doc, "
-              "palette = excluded.palette, outcomes = excluded.outcomes, par = excluded.par, published = excluded.published;")
+              "palette = excluded.palette, outcomes = excluded.outcomes, par = excluded.par, published = excluded.published, story = excluded.story, hints = excluded.hints;")
     out.append("commit;")
     return "\n".join(out) + "\n"
 
