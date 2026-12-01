@@ -9,6 +9,7 @@
   const finePointer = matchMedia('(pointer: fine)').matches;
   const wide = () => matchMedia('(min-width: 860px)').matches;
   const PAGE = 50; // 한 번에 불러올 메시지 수
+  const NOTE_URL = '/BibleNote/'; // 자동화 노트 (별도 저장소 RIKKA7061/BibleNote)
 
   // ---------- 작은 도우미 ----------
   const esc = s => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
@@ -156,6 +157,7 @@
       <div class="field"><label for="pw">비밀번호</label><input id="pw" type="password" autocomplete="${signup ? 'new-password' : 'current-password'}" required minlength="6" placeholder="6자 이상"></div>
       ${signup ? '<div class="field"><label for="pw2">비밀번호 확인</label><input id="pw2" type="password" autocomplete="new-password" required minlength="6"></div>' : ''}
       <button class="btn primary block" type="submit">${signup ? '가입하기' : '로그인'}</button>
+      <a class="side-link" href="${NOTE_URL}" target="_blank" rel="noopener">📖 자동화 노트 바로가기 ↗</a>
     </form></div>`;
     const form = $('#authForm'), err = $('#authErr');
     form.querySelectorAll('[data-mode]').forEach(b => b.onclick = () => renderAuth(b.dataset.mode));
@@ -321,6 +323,8 @@
         <button class="row" data-act="edit-profile"><span class="av sm" style="--c:var(--accent)">${ICON.edit}</span><span class="txt"><span class="nm">프로필 편집</span><span class="sub">사진 · 이름 · 상태 메시지</span></span></button>
         <button class="row" data-act="self-chat"><span class="av sm" style="--c:#2f9e6a">${ICON.self}</span><span class="txt"><span class="nm">나와의 채팅</span><span class="sub">메모처럼 나에게 보내기</span></span></button>
         <button class="row" data-act="copy-id"><span class="av sm" style="--c:#e0973a">@</span><span class="txt"><span class="nm">내 아이디 복사</span><span class="sub">@${esc(me.handle)} · 친구에게 알려 주세요</span></span></button>
+        <div class="sec">다른 서비스</div>
+        <a class="row" href="${NOTE_URL}" target="_blank" rel="noopener"><span class="av sm" style="--c:#4b7bd6">📖</span><span class="txt"><span class="nm">자동화 노트 ↗</span><span class="sub">구절·용어를 쓰면 뜻이 자동으로 들어가는 노트</span></span></a>
         <div class="sec">앱</div>
         <button class="row" data-act="logout"><span class="av sm" style="--c:#8a8299">↩</span><span class="txt"><span class="nm">로그아웃</span></span></button>
         <p class="empty" style="padding:24px;font-size:.82rem">${esc(APP)} · 프로필과 1:1 메시지</p>`;
