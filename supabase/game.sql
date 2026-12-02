@@ -25,6 +25,9 @@ create table if not exists public.game_stages (
   unique (world, seq)
 );
 alter table public.game_stages enable row level security;
+-- 이야기 · 선배 힌트 (나중에 추가된 칸)
+alter table public.game_stages add column if not exists story jsonb not null default '[]';   -- [{who, text}] 상사가 일을 맡기는 대화
+alter table public.game_stages add column if not exists hints jsonb not null default '[]';   -- ["...", ...] 선배에게 물으면 하나씩
 -- 앱이 테이블을 직접 읽지 못하게 (정답이 들어 있음). 보여 줄 부분은 game_stage_list() 로만
 revoke all on public.game_stages from anon, authenticated;
 
@@ -77,10 +80,11 @@ $$;
 -- ---------- 앱이 쓰는 함수 ----------
 
 -- 스테이지 목록 (정답 · 대답은 빼고)
+drop function if exists public.game_stage_list();  -- 돌려주는 칸이 바뀌어서 다시 만든다
 create or replace function public.game_stage_list()
-returns table (id text, world integer, world_name text, seq integer, title text, client text, brief text, doc_title text, doc text, palette jsonb, par integer)
+returns table (id text, world integer, world_name text, seq integer, title text, client text, brief text, doc_title text, doc text, palette jsonb, par integer, story jsonb, hints jsonb)
 language sql stable security definer set search_path = public as $$
-  select s.id, s.world, s.world_name, s.seq, s.title, s.client, s.brief, s.doc_title, s.doc, s.palette, s.par
+  select s.id, s.world, s.world_name, s.seq, s.title, s.client, s.brief, s.doc_title, s.doc, s.palette, s.par, s.story, s.hints
   from public.game_stages s where s.published order by s.world, s.seq;
 $$;
 
@@ -197,3 +201,35 @@ grant execute on function public.run_stage(text, text[]) to authenticated;
 grant execute on function public.game_leaderboard(integer) to authenticated;
 grant execute on function public.game_stage_stats() to authenticated;
 grant usage on schema public to anon, authenticated;
+
+-- =====================================================================
+--  방문자 수: 오늘 · 누적 (브라우저마다 만든 방문자 번호로 셈)
+-- =====================================================================
+create table if not exists public.visitors (
+  vid       uuid primary key,
+  first_at  timestamptz not null default now()
+);
+create table if not exists public.visits (
+  day  date not null,
+  vid  uuid not null references public.visitors (vid) on delete cascade,
+  primary key (day, vid)
+);
+alter table public.visitors enable row level security;
+alter table public.visits enable row level security;
+revoke all on public.visitors, public.visits from anon, authenticated;
+
+-- 방문 기록하고 숫자 돌려주기 (한국 날짜 기준)
+create or replace function public.track_visit(v uuid)
+returns jsonb language plpgsql security definer set search_path = public as $$
+declare d date := (now() at time zone 'Asia/Seoul')::date;
+begin
+  if v is not null then
+    insert into public.visitors (vid) values (v) on conflict do nothing;
+    insert into public.visits (day, vid) values (d, v) on conflict do nothing;
+  end if;
+  return jsonb_build_object(
+    'today', (select count(*) from public.visits where day = d),
+    'total', (select count(*) from public.visitors));
+end $$;
+revoke execute on function public.track_visit(uuid) from public;
+grant execute on function public.track_visit(uuid) to anon, authenticated;

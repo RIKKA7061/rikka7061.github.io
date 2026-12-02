@@ -11,7 +11,9 @@
   const $app = document.getElementById('app');
   const finePointer = matchMedia('(pointer: fine)').matches;
   const wide = () => matchMedia('(min-width: 860px)').matches;
-  const NOTE_URL = '/BibleNote/'; // 자동화 노트 (별도 저장소 RIKKA7061/BibleNote)
+  const NOTE_URL = '/BibleNote/'; // 자동화 노트 (별도 저장소 RIKKA7061/BibleNote). 지금은 숨김: config.js showNote: true 로 다시 보이기
+  const YT_URL = 'https://www.youtube.com/@eleven_official';
+  const credit = () => `<a class="credit" href="${YT_URL}" target="_blank" rel="noopener">by 일레븐 <span>▶ YouTube</span></a>`;
 
   // ---------- 작은 도우미 ----------
   const esc = s => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
@@ -83,8 +85,20 @@
     tab: 'game', rankMode: 'game',
     stages: [], gprog: new Map(), gstats: new Map(), gboard: [], gboardLoaded: false, stage: null,
     problems: [], progress: new Map(), stats: new Map(), board: [], boardLoaded: false, prob: null, running: false,
-    room: null, msgs: []  // (하드 모드 코드와 같이 쓰는 빈 칸)
+    room: null, msgs: [],  // (하드 모드 코드와 같이 쓰는 빈 칸)
+    visits: null           // { today, total }
   };
+  // 방문자 번호: 브라우저마다 하나 (로그인과 상관없이 셈)
+  function visitorId() {
+    try { let v = localStorage.getItem('ep-visitor'); if (!v) { v = crypto.randomUUID(); localStorage.setItem('ep-visitor', v); } return v; }
+    catch (_) { return crypto.randomUUID(); }
+  }
+  async function trackVisit() {
+    const { data } = await sb.rpc('track_visit', { v: visitorId() });
+    if (data) { S.visits = data; document.querySelectorAll('[data-visits]').forEach(el => { el.innerHTML = visitsHtml(); }); }
+  }
+  const visitsHtml = () => S.visits ? `👀 오늘 <b>${S.visits.today.toLocaleString()}</b>명 · 누적 <b>${S.visits.total.toLocaleString()}</b>명` : '';
+  const footer = () => `<div class="foot"><span class="visits" data-visits>${visitsHtml()}</span>${credit()}</div>`;
 
   // =====================================================
   //  티어 (롤처럼): 아이언 ~ 다이아몬드는 IV → I, 마스터 · 그랜드마스터 · 챌린저는 단계 없음
@@ -132,6 +146,7 @@
     if (!cfg.supabaseUrl || !cfg.supabaseKey) return renderFatal('config.js 에 Supabase 주소와 키를 넣어 주세요.');
     if (!window.supabase || !window.supabase.createClient) return renderFatal('서버 연결 도구를 불러오지 못했어요. 새로고침해 주세요.');
     sb = window.supabase.createClient(cfg.supabaseUrl, cfg.supabaseKey, { auth: { persistSession: true, autoRefreshToken: true } });
+    trackVisit();
     try {
       const { data } = await sb.auth.getSession();
       const user = data.session && data.session.user;
@@ -154,7 +169,8 @@
       <p class="msg-box bad" id="nameErr" hidden></p>
       <div class="field"><label for="pname">플레이어 이름</label><input id="pname" maxlength="12" autocomplete="nickname" placeholder="랭킹에 보일 이름 (12자까지)"><span class="hint">가입 없이 바로 시작해요. 이름은 나중에 바꿀 수 있어요.</span></div>
       <button class="btn primary block big" type="submit">게임 시작 ▶</button>
-      <a class="side-link" href="${NOTE_URL}" target="_blank" rel="noopener">📖 자동화 노트 바로가기 ↗</a>
+      ${cfg.showNote ? `<a class="side-link" href="${NOTE_URL}" target="_blank" rel="noopener">📖 자동화 노트 바로가기 ↗</a>` : ''}
+      ${footer()}
     </form></div>`;
     const f = $('#nameForm'), err = $('#nameErr'), input = $('#pname');
     f.onsubmit = async e => {
@@ -239,12 +255,12 @@
       ${tierCard()}${gameStatCard()}
       <div class="sec">티어 안내 · 별 1개 = 100 PP</div>
       <div class="tier-ladder">${TIERS.map(t => `<div>${tierBadge({ ...t, label: t.name }, 'sm')}<span>${t.name}</span><small>${t.key === 'challenger' ? '랭킹 3위 안' : t.min.toLocaleString() + ' PP~'}</small></div>`).join('')}</div>
-      <div class="sec">다른 서비스</div>
-      <a class="row" href="${NOTE_URL}" target="_blank" rel="noopener"><span class="av sm" style="--c:#4b7bd6">📖</span><span class="txt"><span class="nm">자동화 노트 ↗</span><span class="sub">구절·용어를 쓰면 뜻이 자동으로 들어가는 노트</span></span></a>
+      ${cfg.showNote ? `<div class="sec">다른 서비스</div>
+      <a class="row" href="${NOTE_URL}" target="_blank" rel="noopener"><span class="av sm" style="--c:#4b7bd6">📖</span><span class="txt"><span class="nm">자동화 노트 ↗</span><span class="sub">구절·용어를 쓰면 뜻이 자동으로 들어가는 노트</span></span></a>` : ''}
       <div class="sec">게스트 계정</div>
       <p class="guest-note">게스트 기록은 <b>이 브라우저</b>에 묶여 있어요. 브라우저 데이터를 지우거나 기기를 바꾸면 기록을 다시 볼 수 없어요.</p>
       <button class="row" data-act="restart"><span class="av sm" style="--c:#8a8299">↺</span><span class="txt"><span class="nm">새 게스트로 처음부터</span><span class="sub">지금 기록은 랭킹에 남고, 새 이름으로 다시 시작해요</span></span></button>
-      <p class="empty" style="padding:24px;font-size:.82rem">${esc(APP)} · 프롬프트 조립 퍼즐</p>`;
+      ${footer()}`;
   }
   function rename() {
     sheet(`${head('이름 바꾸기')}<form id="renameForm" novalidate><div class="field"><label for="newName">플레이어 이름</label><input id="newName" maxlength="12" value="${esc(me.name)}"></div>
@@ -340,7 +356,7 @@
     if (!S.stages.length) { list.innerHTML = '<div class="empty"><b>🧩</b>스테이지를 불러오는 중이에요…</div>'; return; }
     const worlds = [...new Map(S.stages.map(s => [s.world, s.world_name])).entries()];
     const firstOpen = S.stages.find(s => unlocked(s) && !((S.gprog.get(s.id) || {}).stars > 0));
-    list.innerHTML = `<div class="howto"><b>🧩 이렇게 해요</b> 의뢰를 읽고 <b>블록</b>을 골라 프롬프트를 조립한 뒤 <b>▶ 실행</b>! 필요한 블록만 정확히 넣으면 AI가 완벽하게 일해요.
+    list.innerHTML = `<div class="howto"><b>🧩 이렇게 해요</b> 신입 <b>김인턴</b>이 되어 회사 일을 AI에게 시켜 보세요. 상사의 부탁을 듣고 <b>블록</b>으로 프롬프트를 조립한 뒤 <b>▶ 실행</b>! 모르면 <b>선배에게 물어보세요</b>.
         <span>★ 성공 · ★ 블록 수 기준 이하 · ★ 3번 안에 성공</span></div>` +
       worlds.map(([w, name]) => `<div class="world"><div class="world-head"><span>WORLD ${w}</span><b>🏘 ${esc(name)}</b></div><div class="path">` +
         S.stages.filter(s => s.world === w).map((s, i) => {
@@ -348,7 +364,7 @@
           return `<button class="node${open ? '' : ' lock'}${st ? ' done' : ''}${cur ? ' cur' : ''}${S.stage && S.stage.id === s.id ? ' on' : ''}" style="--x:${[0, 1, 2, 1][i % 4]}" data-act="${open ? 'stage' : 'locked'}" data-id="${s.id}">
             <span class="dot">${open ? `${w}-${s.seq}` : '🔒'}</span>
             <span class="ninfo"><b>${esc(s.title)}</b><span class="nst">${st ? stars(st) : cur ? '▶ 도전!' : open ? '도전 가능' : '잠김'}</span></span></button>`;
-        }).join('') + '</div></div>').join('');
+        }).join('') + '</div></div>').join('') + footer();
   }
 
   function renderGameRank(top, list) {
@@ -375,7 +391,8 @@
     S.room = null; S.msgs = []; S.prob = null;
     let saved = []; try { saved = JSON.parse(localStorage.getItem(blocksKey(id)) || '[]'); } catch (_) {}
     const ids = st.palette.map(b => b.id);
-    S.stage = { id, data: st, blocks: saved.filter(b => ids.includes(b)) };
+    let asked = 0; try { asked = +localStorage.getItem(hintsKey(id)) || 0; } catch (_) {}
+    S.stage = { id, data: st, blocks: saved.filter(b => ids.includes(b)), asked: Math.min(asked, (st.hints || []).length) };
     const g = S.gprog.get(id);
     const r = $('#room');
     r.classList.remove('pane-problem'); r.classList.add('open', 'pane-stage');
@@ -384,7 +401,7 @@
     r.innerHTML = `<div class="room-top"><button class="icon-btn back" data-act="close-room" aria-label="뒤로">${ICON.back}</button>
         <div class="ptitle"><b>${st.world}-${st.seq} ${esc(st.title)}</b><small>${g && g.stars ? `<span class="stars">${stars(g.stars)}</span> 최고 기록 · 블록 ${g.best_blocks}개` : '기준 블록 ' + st.par + '개'}</small></div></div>
       <div class="sv" id="sv">
-        <section class="brief"><div class="client">📨 ${esc(st.client)}의 의뢰</div><p>${inlineMd(st.brief)}</p></section>
+        <section class="story" id="story">${storyHtml(st)}</section>
         <details class="doc"><summary>📄 ${esc(st.doc_title)} 보기 <small>(AI에게 넘겨줄 문서)</small></summary><pre>${esc(st.doc)}</pre></details>
         <div class="bench">
           <section class="palette"><h4>블록 <small>눌러서 넣거나 끌어다 놓기</small></h4><div id="pal">${pal}</div></section>
@@ -399,6 +416,32 @@
     if (S.tab !== 'game' && !wide()) S.tab = 'game';
     renderSide();
     renderScript();
+  }
+  // ----- 이야기: 상사가 일을 맡기고, 모르면 선배에게 묻는다 -----
+  const hintsKey = id => 'eg-hints-' + (me ? me.id : '') + '-' + id;
+  const SENIOR = '박 선배';
+  const faceOf = who => who === '나' ? '🙋' : who === SENIOR ? '🧑‍💼' : /부장|본부장|팀장|과장|파트장/.test(who) ? '👔' : '🧑‍💻';
+  const bubble = (who, text, cls = '') => `<div class="say ${who === '나' ? 'me' : ''} ${cls}"><span class="face" aria-hidden="true">${faceOf(who)}</span>
+    <div class="say-body"><span class="who">${esc(who === '나' ? (me ? me.name : '나') : who)}</span><p>${inlineMd(text)}</p></div></div>`;
+  function storyHtml(st) {
+    const hints = st.hints || [], asked = S.stage ? S.stage.asked : 0;
+    let html = (st.story || []).map(l => bubble(l.who, l.text)).join('');
+    html += `<div class="mission"><span>📌 할 일</span>${inlineMd(st.brief)}</div>`;
+    for (let i = 0; i < asked; i++) {
+      html += bubble('나', i === 0 ? '이거 잘 모르겠습니다. 알려 주시면 정말 감사하겠습니다.' : '죄송한데… 하나만 더 여쭤봐도 될까요?', 'ask');
+      html += bubble(SENIOR, (i === 0 ? '처음이니까 알려 드릴게요. ' : i === hints.length - 1 ? '이게 마지막 힌트예요! ' : '그럼요. ') + hints[i], 'hint');
+    }
+    if (hints.length) html += asked < hints.length
+      ? `<button class="ask-btn" data-act="g-hint">🙋 ${SENIOR}에게 물어보기 <small>힌트 ${asked}/${hints.length}</small></button>`
+      : `<p class="ask-done">💡 힌트를 모두 들었어요. 이제 블록을 조립해 보세요!</p>`;
+    return html;
+  }
+  function askHint() {
+    const st = S.stage && S.stage.data; if (!st || S.stage.asked >= (st.hints || []).length) return;
+    S.stage.asked++;
+    try { localStorage.setItem(hintsKey(st.id), S.stage.asked); } catch (_) {}
+    const box = $('#story'); box.innerHTML = storyHtml(st);
+    const all = box.querySelectorAll('.say.hint'), last = all[all.length - 1]; if (last) last.scrollIntoView({ behavior: 'smooth', block: 'center' });
   }
   function blockHtml(b, inScript) {
     return `<div class="blk c-${b.cat}" data-bid="${esc(b.id)}" ${inScript ? '' : 'role="button" tabindex="0"'} aria-label="${esc(CATS[b.cat] + ': ' + b.text)}">
@@ -732,6 +775,7 @@
       case 'stage': go('#/s/' + id); break;
       case 'locked': toast('앞 스테이지를 먼저 깨 주세요 🔒'); break;
       case 'g-run': runStage(); break;
+      case 'g-hint': askHint(); break;
       case 'g-clear': setBlocks([]); break;
       case 'g-retry': closeSheet(); break;
       case 'g-next': closeSheet(); history.replaceState(null, '', '#/s/' + id); openStage(id); break; // 뒤로가기는 지도로
