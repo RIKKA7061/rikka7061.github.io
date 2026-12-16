@@ -1,22 +1,415 @@
 <!doctype html>
 <html lang="ko">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
-  <meta name="theme-color" content="#f6f4fa" media="(prefers-color-scheme: light)">
-  <meta name="theme-color" content="#121019" media="(prefers-color-scheme: dark)">
-  <title>Eleven Prompt</title>
-  <meta name="description" content="AI를 얼마나 잘 쓰는지 문제로 증명하는 Eleven Prompt. 업무 문서 프롬프트 문제를 풀고 랭킹에 도전하세요.">
-  <link rel="icon" href="assets/logo.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="assets/app.css">
-  <script src="config.js"></script>
-  <script src="assets/vendor/supabase.js" defer></script>
-  <script src="assets/app.js" defer></script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Eleven 포트폴리오</title>
+<meta name="description" content="Unity 클라이언트 프로그래머 Eleven의 이력서 겸 포트폴리오">
+<link rel="icon" href="assets/logo.svg" type="image/svg+xml">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/static/pretendard.min.css">
+<style>
+:root{
+  --bg:#f6f4fa; --paper:#fff; --soft:#f1ecf9; --line:#e4dfee;
+  --ink:#1b1726; --ink-2:#4a4258; --muted:#7a7289;
+  --accent:#6a3fc0; --accent-soft:#ece4fb;
+  --problem:#c2410c; --problem-soft:#fdeee5;
+  --fix:#6a3fc0; --fix-soft:#ece4fb;
+  --ok:#2f855a; --ok-soft:#e5f4ec;
+  color-scheme:light;
+}
+@media (prefers-color-scheme:dark){
+  :root{
+    --bg:#121019; --paper:#1a1724; --soft:#221e2d; --line:#2d2839;
+    --ink:#ece8f5; --ink-2:#c9c1d9; --muted:#a49bb6;
+    --accent:#b08af5; --accent-soft:#2c2240;
+    --problem:#f0a070; --problem-soft:#3a2418;
+    --fix:#b08af5; --fix-soft:#2c2240;
+    --ok:#7fd1a4; --ok-soft:#183026;
+    color-scheme:dark;
+  }
+}
+*,*::before,*::after{box-sizing:border-box}
+html{background:var(--bg);-webkit-text-size-adjust:100%}
+body{margin:0;font-family:Pretendard,-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",system-ui,sans-serif;
+  font-size:15.5px;line-height:1.7;color:var(--ink);word-break:keep-all;overflow-wrap:break-word;-webkit-font-smoothing:antialiased}
+a{color:var(--accent);text-underline-offset:3px}
+img{display:block;max-width:100%}
+h1,h2,h3,h4{line-height:1.3;margin:0}
+p{margin:0}
+ul{margin:0;padding-left:1.2em}
+main{max-width:860px;margin:0 auto;padding:32px 16px 80px}
+.sheet{background:var(--paper);border:1px solid var(--line);border-radius:16px;padding:36px 40px;margin-bottom:20px}
+@media (max-width:640px){.sheet{padding:24px 18px}}
+
+/* 상단 */
+.top{display:flex;justify-content:space-between;align-items:center;gap:12px;font-size:.85rem;color:var(--muted);margin-bottom:16px}
+.top .brand{display:flex;align-items:center;gap:8px;font-weight:800;color:var(--ink);font-size:1rem}
+.top .brand img{width:28px;height:28px}
+.btn{font:inherit;font-size:.85rem;font-weight:700;color:var(--accent);background:var(--accent-soft);border:0;border-radius:99px;padding:6px 14px;cursor:pointer}
+.btn:hover{filter:brightness(.97)}
+
+/* 첫 화면 */
+.hero{display:grid;grid-template-columns:1fr 150px;gap:28px;align-items:center}
+@media (max-width:640px){.hero{grid-template-columns:1fr}.hero .portrait{display:none}}
+.role{color:var(--accent);font-weight:700}
+.name{font-size:2.6rem;font-weight:800;letter-spacing:-.02em;margin-top:2px}
+.school{color:var(--ink-2);margin-top:4px}
+.lead{margin-top:14px;font-size:1.06rem}
+.portrait{border-radius:75px 75px 12px 12px;overflow:hidden;aspect-ratio:552/620;background:#f7f7ed}
+.portrait img{width:100%;height:100%;object-fit:cover}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:22px 0 0;padding:0}
+.stats div{background:var(--soft);border-radius:12px;padding:12px 14px}
+.stats dd{margin:0;font-size:1.9rem;font-weight:800;color:var(--accent);line-height:1.1;font-variant-numeric:tabular-nums}
+.stats dd small{font-size:.5em;color:var(--ink-2);margin-left:2px}
+.stats dt{font-size:.85rem;color:var(--muted)}
+.contact{display:flex;flex-wrap:wrap;gap:6px 16px;margin-top:18px;font-size:.92rem}
+
+/* 공통 구역 */
+.sec+.sec{margin-top:30px;padding-top:26px;border-top:1px solid var(--line)}
+.sec>h2{font-size:1.3rem;font-weight:800;margin-bottom:12px}
+.toc{display:flex;flex-wrap:wrap;gap:6px;margin:20px 0 26px;padding:0;list-style:none}
+.toc a{display:inline-block;font-size:.88rem;font-weight:600;text-decoration:none;background:var(--soft);color:var(--ink-2);border-radius:99px;padding:4px 12px}
+.toc a:hover{color:var(--accent)}
+.strengths{list-style:none;padding:0;display:grid;gap:10px}
+.strengths li{padding-left:14px;border-left:3px solid var(--accent)}
+.strengths b{display:block}
+.strengths span{color:var(--ink-2);font-size:.95rem}
+.kv{display:grid;grid-template-columns:140px 1fr;gap:6px 16px;margin:0}
+.kv dt{color:var(--muted);font-weight:600}
+.kv dd{margin:0}
+@media (max-width:640px){.kv{grid-template-columns:1fr;gap:0}.kv dd{margin-bottom:8px}}
+
+/* 프로젝트 */
+.proj{scroll-margin-top:16px}
+.proj-head{display:grid;grid-template-columns:240px 1fr;gap:22px;align-items:start}
+@media (max-width:640px){.proj-head{grid-template-columns:1fr}}
+.shot{border-radius:12px;overflow:hidden;background:#0e0b14;border:1px solid var(--line)}
+.shot img{width:100%;height:auto}
+.shot.tall{max-height:260px}
+.shot.tall img{object-fit:cover;object-position:50% 10%;height:260px}
+.shot.empty{aspect-ratio:16/10;display:grid;place-items:center;color:#a49bb6;font-size:.9rem;background:repeating-linear-gradient(45deg,#1a1426 0 10px,#211a30 10px 20px)}
+.proj h3{font-size:1.45rem;font-weight:800;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.badge{font-size:.72rem;font-weight:700;line-height:1.7;padding:0 8px;border-radius:99px;background:var(--accent-soft);color:var(--accent)}
+.badge.live{background:var(--ok-soft);color:var(--ok)}
+.meta{display:grid;grid-template-columns:auto 1fr;gap:2px 14px;margin:10px 0 0;font-size:.93rem}
+.meta dt{color:var(--muted)}
+.meta dd{margin:0}
+.links{display:flex;flex-wrap:wrap;gap:4px 14px;margin-top:10px;font-size:.92rem}
+.proj h4{font-size:1rem;font-weight:800;margin:20px 0 6px}
+.proj ul li+li{margin-top:2px}
+.flow{display:grid;gap:8px;margin-top:4px}
+.step{display:grid;grid-template-columns:52px 1fr;gap:12px;align-items:start}
+.tag{font-size:.78rem;font-weight:800;text-align:center;border-radius:8px;padding:2px 0;margin-top:2px}
+.t-p{background:var(--problem-soft);color:var(--problem)}
+.t-c{background:var(--soft);color:var(--ink-2)}
+.t-f{background:var(--fix-soft);color:var(--fix)}
+.t-r{background:var(--ok-soft);color:var(--ok)}
+.case+.case{margin-top:14px}
+.case-title{font-weight:700;margin-bottom:6px}
+.retro{background:var(--soft);border-radius:12px;padding:12px 16px;font-size:.95rem}
+.retro p+p{margin-top:4px}
+.retro b{color:var(--ink-2)}
+.etc{list-style:none;padding:0}
+.etc li{display:grid;grid-template-columns:120px 1fr;gap:16px;align-items:center}
+.etc img{border-radius:8px;border:1px solid var(--line)}
+@media (max-width:640px){.etc li{grid-template-columns:1fr}}
+
+footer{text-align:center;color:var(--muted);font-size:.82rem}
+
+/* 인쇄(PDF로 저장) */
+@page{size:A4;margin:14mm 14mm}
+@media print{
+  :root{--bg:#fff;--paper:#fff;color-scheme:light}
+  html{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  body{font-size:9.2pt;line-height:1.6}
+  .sec+.sec{margin-top:16px;padding-top:14px}
+  .lead{font-size:1rem}
+  .contact{margin-bottom:16px}
+  .sec>h2,.proj h4{break-after:avoid}
+  .hero{grid-template-columns:1fr 110px}
+  .stats{margin-top:14px}
+  .stats dd{font-size:1.5rem}
+  .contact{font-size:.8rem}
+  main{max-width:none;padding:0}
+  .sheet{border:0;border-radius:0;padding:0;margin:0}
+  .no-print{display:none!important}
+  .proj{break-before:page}
+  #etc{break-before:auto;break-inside:avoid;margin-top:18px}
+  .strengths{gap:5px}
+  .kv{gap:2px 16px}
+  .lead{margin-top:8px}
+  .proj-head,.case,.step,.retro,.stats,.strengths li{break-inside:avoid}
+  a{color:var(--accent);text-decoration:none}
+  .print-url::after{content:" (" attr(href) ")";font-size:.8em;color:var(--muted);word-break:break-all}
+}
+</style>
 </head>
 <body>
-  <div id="app" aria-live="polite">
-    <div class="splash"><img src="assets/logo.svg" alt=""><p>불러오는 중…</p></div>
+<main>
+
+<!-- ===== 1. 이력 요약 ===== -->
+<article class="sheet">
+  <div class="top">
+    <span class="brand"><img src="assets/logo.svg" alt="">Eleven</span>
+    <button class="btn no-print" type="button" onclick="window.print()">PDF로 저장</button>
   </div>
-  <noscript>Eleven Prompt 는 자바스크립트가 켜져 있어야 써요.</noscript>
+
+  <header class="hero">
+    <div>
+      <p class="role">Unity 클라이언트 프로그래머</p>
+      <h1 class="name">Eleven</h1>
+      <p class="school">광운대학교 게임프로그래밍학과 졸업 예정 (2026.12)</p>
+      <p class="lead">Unity와 C#으로 팀 프로젝트 6개에 참여했고, 그중 3개를 Google Play에 출시했습니다. 대화·전투·확률 같은 게임 데이터를 CSV와 스프레드시트로 분리해, 기획자가 코드 없이 수정할 수 있게 만드는 일을 주로 맡아 왔습니다.</p>
+    </div>
+    <div class="portrait"><img src="assets/portfolio/character-mini.jpg" alt=""></div>
+  </header>
+
+  <dl class="stats">
+    <div><dt>Google Play 출시</dt><dd>3<small>개</small></dd></div>
+    <div><dt>메인 프로그래머</dt><dd>4<small>회</small></dd></div>
+    <div><dt>팀 프로젝트</dt><dd>6<small>회</small></dd></div>
+  </dl>
+
+  <p class="contact">
+    <a href="mailto:hdgehsdj.sn@gmail.com">hdgehsdj.sn@gmail.com</a>
+    <a href="https://github.com/RIKKA7061">github.com/RIKKA7061</a>
+    <a href="https://www.youtube.com/@eleven_official">youtube.com/@eleven_official</a>
+    <a href="https://play.google.com/store/apps/dev?id=8043178918719227338">Google Play 개발자: 육하원칙</a>
+    <a href="https://solved.ac/u/rikka7061">solved.ac/u/rikka7061</a>
+    <a href="https://blog.naver.com/rikka7061">blog.naver.com/rikka7061</a>
+  </p>
+
+  <ul class="toc no-print" aria-label="바로가기">
+    <li><a href="#rewind-manor">Rewind Manor</a></li>
+    <li><a href="#phantasm">판타즘 초대장 사건</a></li>
+    <li><a href="#nightmare">악몽회귀자</a></li>
+    <li><a href="#orbit">OrBit</a></li>
+    <li><a href="#etc">그 밖의 프로젝트</a></li>
+  </ul>
+
+  <section class="sec">
+    <h2>할 수 있는 것</h2>
+    <ul class="strengths">
+      <li><b>모바일 게임을 출시까지 완성합니다.</b><span>DNA, OrBit, 판타즘 초대장 사건을 Android로 빌드해 Google Play에 올렸습니다. 판타즘은 군 복무 중 일과 후 원격 접속으로 출시까지 마무리했습니다.</span></li>
+      <li><b>게임 데이터를 코드 밖으로 분리합니다.</b><span>대화(CSV 직접 파싱), 전투(데이터테이블 + ScriptableObject), 가챠 확률(스프레드시트를 UnityWebRequest로 불러오기)을 데이터로 관리했습니다.</span></li>
+      <li><b>팀의 개발 진행을 맡습니다.</b><span>악몽회귀자에서 PD와 메인 프로그래머를 함께 맡았고, 매 프로젝트에서 데이터테이블 구조 설계와 간트차트 작성을 담당했습니다.</span></li>
+    </ul>
+  </section>
+
+  <section class="sec">
+    <h2>기술</h2>
+    <dl class="kv">
+      <dt>Unity · C#</dt><dd>2D·3D, 모바일·PC 게임 6개. 상태 관리, ScriptableObject, PlayerPrefs 저장, Trigger 충돌 처리</dd>
+      <dt>데이터 연동</dt><dd>CSV 파서 직접 구현, Google 스프레드시트 → UnityWebRequest</dd>
+      <dt>빌드 · 출시</dt><dd>Android(Google Play 3회, x64 빌드 설정), PC 빌드, Steam 출시 준비</dd>
+      <dt>협업</dt><dd>Git · GitHub (팀에 처음 도입), 간트차트·회의록 관리</dd>
+      <dt>AI 도구</dt><dd>Claude 등 AI 에이전트로 개발 속도를 높이고, 만든 구조는 연습 씬에서 직접 다시 만들어 이해한 뒤 사용</dd>
+      <dt>학습 중</dt><dd>Unreal Engine</dd>
+    </dl>
+  </section>
+
+  <section class="sec">
+    <h2>경력 · 자격 · 학력</h2>
+    <dl class="kv">
+      <dt>경력</dt><dd>엔트위즈소프트 · 데이터 수집 (계약직 1개월, 2023.08 – 2023.09)</dd>
+      <dt>자격</dt><dd>게임기획전문가, 컴퓨터활용능력 2급, 매경TEST 우수, 운전면허 2종 보통</dd>
+      <dt>학력</dt><dd>광운대학교 게임프로그래밍학과 (2023.03 입학 – 2026.12 졸업 예정, 조기 졸업)</dd>
+    </dl>
+  </section>
+</article>
+
+<!-- ===== 2. 프로젝트 ===== -->
+<article class="sheet proj" id="rewind-manor">
+  <div class="proj-head">
+    <div class="shot empty">스크린샷 준비 중</div>
+    <div>
+      <h3>Rewind Manor <span class="badge">개발 중</span></h3>
+      <dl class="meta">
+        <dt>기간</dt><dd>2026.09 – 진행 중</dd>
+        <dt>장르</dt><dd>포인트 앤 클릭 · 미스터리 · PC</dd>
+        <dt>역할</dt><dd>메인 프로그래머 (팀 2명)</dd>
+        <dt>목표</dt><dd>Steam 출시</dd>
+      </dl>
+    </div>
+  </div>
+
+  <h4>내가 만든 것</h4>
+  <ul>
+    <li>대화 시스템: 대사·캐릭터·표정을 CSV 데이터테이블로 관리하고, 스크립트가 읽어 게임에 적용</li>
+  </ul>
+
+  <h4>문제 해결</h4>
+  <div class="case">
+    <p class="case-title">대사 속 따옴표와 쉼표가 깨지는 문제</p>
+    <div class="flow">
+      <div class="step"><span class="tag t-p">문제</span><p>대사에 “ ” 나 쉼표가 들어가면 화면에 대사가 잘리거나 이상하게 표시됐습니다.</p></div>
+      <div class="step"><span class="tag t-c">원인</span><p>CSV를 쉼표 기준으로만 나누면, 대사 안의 쉼표까지 칸 구분으로 처리됩니다.</p></div>
+      <div class="step"><span class="tag t-f">해결</span><p>구분자를 바꾸고, 따옴표 안의 쉼표는 건너뛰도록 파서를 직접 작성했습니다.</p></div>
+    </div>
+  </div>
+
+  <h4>회고</h4>
+  <div class="retro">
+    <p><b>아쉬운 점</b> 팀원이 2명으로 줄었고, AI 에이전트에 기대다 보니 구조를 내가 완전히 이해하지 못한 부분이 생겼습니다.</p>
+    <p><b>대응</b> 어느 정도 완성된 기능을 새 연습 씬에서 처음부터 직접 다시 만들어 구조를 복습했습니다. 발표회 대신 Steam 출시를 목표로 잡았습니다.</p>
+    <p><b>배운 점</b> AI를 쓰더라도 큰 구조와 설계는 사람이 주도해야 하고, 사람이 함께 작업할 수 있는 구조로 만들어야 합니다.</p>
+  </div>
+</article>
+
+<article class="sheet proj" id="phantasm">
+  <div class="proj-head">
+    <div class="shot tall"><img src="assets/portfolio/thumb-phantasm.jpg" alt="판타즘 초대장 사건 플레이 화면" loading="lazy"></div>
+    <div>
+      <h3>판타즘 초대장 사건 <span class="badge live">Google Play 출시</span></h3>
+      <dl class="meta">
+        <dt>기간</dt><dd>2024.12 – 2025.01</dd>
+        <dt>장르</dt><dd>텍스트 RPG · 2D · 모바일</dd>
+        <dt>역할</dt><dd>메인 프로그래머</dd>
+      </dl>
+      <p class="links">
+        <a class="print-url" href="https://docs.google.com/spreadsheets/d/1rBiPujtyM8tAufwLgTpsxa_berG4MC5jN0wqpmlpUvg/edit?usp=sharing">데이터테이블</a>
+      </p>
+    </div>
+  </div>
+
+  <h4>내가 만든 것</h4>
+  <ul>
+    <li>스토리·전투·보상을 한 데이터테이블로 진행하는 구조 (시트: Story, BattleType, RewardType)</li>
+    <li>전투 시스템: 적 데이터는 ScriptableObject로 관리</li>
+  </ul>
+
+  <h4>문제 해결</h4>
+  <div class="case">
+    <p class="case-title">스토리에서 전투로 넘어가는 흐름</p>
+    <div class="flow">
+      <div class="step"><span class="tag t-p">문제</span><p>텍스트로 진행되는 스토리 중간에 전투가 끼어들면서, 어느 시점에 전투로 넘어갈지 흐름이 꼬였습니다.</p></div>
+      <div class="step"><span class="tag t-f">해결</span><p>데이터테이블 행에 battle 태그와 적 모델명을 적고, switch 문으로 스토리 모드와 전투 모드를 나눴습니다.</p></div>
+      <div class="step"><span class="tag t-r">결과</span><p>전투 위치와 등장하는 적을 코드 수정 없이 시트에서 정할 수 있게 됐습니다.</p></div>
+    </div>
+  </div>
+
+  <h4>회고</h4>
+  <div class="retro">
+    <p><b>아쉬운 점</b> 개발 직전에 게임 시스템에 대한 팀 내 소통이 부족했습니다.</p>
+    <p><b>대응</b> 군 복무 중 일과 후 원격 접속으로 작업해 Google Play 출시까지 마쳤습니다.</p>
+    <p><b>배운 점</b> 열정만큼 실현 가능성을 먼저 따져야 합니다.</p>
+  </div>
+</article>
+
+<article class="sheet proj" id="nightmare">
+  <div class="proj-head">
+    <div class="shot"><img src="assets/portfolio/nightmare-regressor.jpg" alt="악몽회귀자 플레이 화면: 쿼터뷰 픽셀 방 안의 주인공" loading="lazy"></div>
+    <div>
+      <h3>악몽회귀자</h3>
+      <dl class="meta">
+        <dt>기간</dt><dd>2024.08 – 2024.12</dd>
+        <dt>장르</dt><dd>로그라이크 · 2D 쿼터뷰 · PC</dd>
+        <dt>역할</dt><dd>PD · 메인 프로그래머 (팀 log6)</dd>
+      </dl>
+      <p class="links">
+        <a class="print-url" href="https://www.youtube.com/watch?v=QTwXI9ThXb4">플레이 영상</a>
+        <a class="print-url" href="https://docs.google.com/spreadsheets/d/1tEMmdWn9jWmPBLcppi0xkukl86hoj3C0Jo3x9Y8utwU/edit?usp=sharing">데이터테이블 · 문서</a>
+      </p>
+    </div>
+  </div>
+
+  <h4>내가 만든 것</h4>
+  <ul>
+    <li>스테이지 구조, 전투 시스템, 플레이어 스테이터스·아이템·데미지 증가 시스템, 인게임 상점</li>
+    <li>죽을 때마다 NPC와 새 대화가 이어지는 대화 시스템 (CSV 데이터테이블)</li>
+  </ul>
+
+  <h4>문제 해결</h4>
+  <div class="case">
+    <p class="case-title">게임을 껐다 켜도 이어지는 죽음 대화</p>
+    <div class="flow">
+      <div class="step"><span class="tag t-p">문제</span><p>죽은 횟수에 따라 다음 대화가 나와야 하는데, 게임을 다시 켜면 횟수가 처음으로 돌아갔습니다.</p></div>
+      <div class="step"><span class="tag t-f">해결</span><p>죽음 카운트를 PlayerPrefs로 기기에 저장하고, 카운트에 맞는 대화 행을 불러오게 했습니다.</p></div>
+      <div class="step"><span class="tag t-r">결과</span><p>재접속해도 이야기가 이어집니다. 아이템 효과는 해당 라운드 안에서만 스탯에 반영되도록 분리했습니다.</p></div>
+    </div>
+  </div>
+
+  <h4>회고</h4>
+  <div class="retro">
+    <p><b>아쉬운 점</b> 팀원 간 소통 실수가 있었고, Steam 출시는 설명 부족으로 잠정 중단했습니다.</p>
+    <p><b>대응</b> 출시 등록비를 돌려받아 Rewind Manor의 Steam 출시에 다시 쓰기로 했습니다.</p>
+    <p><b>배운 점</b> PD 역할과 개발 전 설계의 중요성. (수업 학점 A+)</p>
+  </div>
+</article>
+
+<article class="sheet proj" id="orbit">
+  <div class="proj-head">
+    <div class="shot"><img src="assets/portfolio/orbit.jpg" alt="OrBit 플레이 화면: 초록 외계인이 우주선 사이 길을 달리는 모습" loading="lazy"></div>
+    <div>
+      <h3>OrBit <span class="badge live">Google Play 출시</span></h3>
+      <dl class="meta">
+        <dt>기간</dt><dd>2024.03 – 2024.06</dd>
+        <dt>장르</dt><dd>아케이드 러너 · 3D · 모바일</dd>
+        <dt>역할</dt><dd>메인 프로그래머 (팀 i5)</dd>
+      </dl>
+      <p class="links">
+        <a class="print-url" href="https://play.google.com/store/apps/details?id=com.DefaultCompany.Orbit">Google Play</a>
+        <a class="print-url" href="https://www.youtube.com/watch?v=W30uXezzqdE">플레이 영상</a>
+        <a class="print-url" href="https://docs.google.com/spreadsheets/d/1z7UZzpB2PKaaPLIW4Y8rFDShH3QTwbKjA06Fqoqz0Ls/edit?usp=sharing">가챠 확률표</a>
+        <a class="print-url" href="https://docs.google.com/spreadsheets/d/1fLILEg-Fg0rVC68zECAnHOXpdO8lph-NovV9TN6OAh0/edit?usp=sharing">간트차트 · 회의록</a>
+        <a class="print-url" href="https://docs.google.com/presentation/d/1ni8DLxJ4m1XYMTDJrI8hNxDXlB5bpMupmDbjlK1EbK8/edit?usp=sharing">소개 PPT</a>
+      </p>
+    </div>
+  </div>
+
+  <h4>내가 만든 것</h4>
+  <ul>
+    <li>점수 연산과 점수 연출, 1000점마다 맵이 바뀌는 시스템</li>
+    <li>미니맵 (미니맵용 텍스처 활용)</li>
+    <li>상점(가챠): 확률표를 스프레드시트에서 CSV로 공개하고 UnityWebRequest로 불러와, 기획자가 빌드를 보며 직접 확률을 조정</li>
+  </ul>
+
+  <h4>문제 해결</h4>
+  <div class="case">
+    <p class="case-title">점수 무한 복사 버그</p>
+    <div class="flow">
+      <div class="step"><span class="tag t-p">문제</span><p>앞뒤로 왔다 갔다 하면 점수가 끝없이 올라갔습니다.</p></div>
+      <div class="step"><span class="tag t-c">원인</span><p>앞으로 가면 +10점, 뒤로 가면 −10점을 주는 방식이라, 왕복할 때 점수가 어긋나며 쌓였습니다.</p></div>
+      <div class="step"><span class="tag t-f">해결</span><p>지금까지 도달한 최대 좌표를 변수에 저장하고, 그 좌표를 넘어설 때만 점수를 더하게 바꿨습니다.</p></div>
+      <div class="step"><span class="tag t-r">결과</span><p>되돌아가는 움직임으로는 점수가 오르지 않게 됐습니다.</p></div>
+    </div>
+  </div>
+  <div class="case">
+    <p class="case-title">발표회 에뮬레이터에서 조작이 늦게 반응</p>
+    <div class="flow">
+      <div class="step"><span class="tag t-p">문제</span><p>발표회 때 Android 에뮬레이터에서 조작 딜레이가 생겼습니다.</p></div>
+      <div class="step"><span class="tag t-c">원인</span><p>에뮬레이터와 빌드의 아키텍처가 달랐습니다.</p></div>
+      <div class="step"><span class="tag t-f">해결</span><p>빌드 설정을 x64로 맞춰 해결했습니다.</p></div>
+    </div>
+  </div>
+
+  <h4>회고</h4>
+  <div class="retro">
+    <p><b>아쉬운 점</b> 캐릭터를 하나 추가할 때마다 함수를 새로 만들어야 하는 구조였습니다.</p>
+    <p><b>지금이라면</b> 캐릭터 데이터를 ScriptableObject나 클래스 배열로 묶어, 코드 수정 없이 캐릭터를 추가하게 만들겠습니다.</p>
+  </div>
+</article>
+
+<article class="sheet proj" id="etc">
+  <section>
+    <h2 style="font-size:1.3rem;font-weight:800;margin-bottom:14px">그 밖의 프로젝트</h2>
+    <ul class="etc">
+      <li>
+        <img src="assets/portfolio/dna.jpg" alt="DNA 플레이 화면" loading="lazy">
+        <div>
+          <b>DNA</b> <span class="badge live">Google Play 출시</span><br>
+          <span style="color:var(--muted);font-size:.9rem">2023.08 – 2023.12 · 뱀서라이크 · 2D · 모바일 · 기획 / 서브 프로그래머</span>
+          <p>쫓아오는 동물들을 구덩이로 밀어 넣는 게임. 맵 오브젝트 랜덤 배치(Rule Tile + 프리팹), 보스 경고 연출, 배너 광고를 구현했고 팀에 GitHub를 처음 도입했습니다.
+          <a class="print-url" href="https://play.google.com/store/apps/details?id=com.SixRules.DNA">Google Play</a> ·
+          <a class="print-url" href="https://github.com/RIKKA7061/YooniLDDong">GitHub</a> ·
+          <a class="print-url" href="https://www.youtube.com/watch?v=h5NCPa3BLi4">영상</a></p>
+        </div>
+      </li>
+    </ul>
+  </section>
+</article>
+
+<footer>포트폴리오 초안 · 2026.12 · <a href="https://eleven.me.kr">eleven.me.kr</a></footer>
+</main>
 </body>
 </html>
